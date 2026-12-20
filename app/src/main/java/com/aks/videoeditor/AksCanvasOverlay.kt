@@ -145,11 +145,11 @@ class AksCanvasOverlay(
                     canvas.drawRoundRect(rect, 12f * refScale, 12f * refScale, boxPaint)
                     boxPaint.style = Paint.Style.STROKE
                     boxPaint.strokeWidth = 3f * refScale
-                    boxPaint.color = Color.parseColor("#FFE600")
+                    boxPaint.color = Color.parseColor("#FFFF00")
                     canvas.drawRoundRect(rect, 12f * refScale, 12f * refScale, boxPaint)
                     fillPaint.typeface = Typeface.DEFAULT_BOLD
                     fillPaint.textSize = bh * 0.56f
-                    fillPaint.color = Color.parseColor("#FFE600")
+                    fillPaint.color = Color.parseColor("#FFFF00")
                     val fm = fillPaint.fontMetrics
                     val textY = -(fm.ascent + fm.descent) / 2f
                     canvas.drawText("AKS", 0f, textY, fillPaint)
@@ -190,16 +190,16 @@ class AksCanvasOverlay(
         val lineHeightPx = fontSizePx * t.lineHeight
 
         val tf = resolveTypeface(t.fontMode, t.weight)
-        fillPaint.typeface = tf
+        fillPaint.typeface = tf; fillPaint.isFakeBoldText = t.weight >= 700
         fillPaint.textSize = fontSizePx
         fillPaint.letterSpacing = (t.letterSpace / max(1f, t.size)) * 0.6f
-        fillPaint.color = try { Color.parseColor(t.color) } catch (_: Exception) { Color.parseColor("#FFE600") }
+        fillPaint.color = try { Color.parseColor(t.color) } catch (_: Exception) { Color.parseColor("#FFFF00") }
 
-        strokePaint.typeface = tf
+        strokePaint.typeface = tf; strokePaint.isFakeBoldText = t.weight >= 700
         strokePaint.textSize = fontSizePx
         strokePaint.letterSpacing = fillPaint.letterSpacing
         strokePaint.color = Color.BLACK
-        strokePaint.strokeWidth = strokePx * 1.45f
+        strokePaint.strokeWidth = strokePx * 1.65f; strokePaint.setShadowLayer(4f * refScale, 0f, 2f * refScale, Color.argb(215, 0, 0, 0))
 
         val lines = wrapTextMyanmarSafe(t.text, fillPaint, maxBoxW, if (t.max2Lines) 2 else 0)
         if (lines.isEmpty()) return
@@ -365,7 +365,7 @@ class AksCanvasOverlay(
                         stroke = o.optDouble("stroke", 12.0).toFloat(),
                         lineHeight = o.optDouble("lh", 1.38).toFloat(),
                         letterSpace = o.optDouble("ls", 0.0).toFloat(),
-                        color = o.optString("color", "#FFE600"),
+                        color = o.optString("color", "#FFFF00"),
                         bg = o.optBoolean("bg", false),
                         fixedBottom = o.optBoolean("fixedBottom", true),
                         max2Lines = o.optBoolean("max2Lines", true),

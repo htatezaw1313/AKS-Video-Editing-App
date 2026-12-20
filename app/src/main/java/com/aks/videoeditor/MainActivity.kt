@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        setContentView(webView)
+        val root = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF0A0B0E.toInt()); addView(webView) }; setContentView(root); androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, ins -> val b = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()); v.setPadding(b.left, b.top, b.right, b.bottom); ins }
         webView.loadUrl("file:///android_asset/index.html")
 
         ExportForegroundService.progressCallback = { pct, status, done, error, savedPath, sizeMb ->

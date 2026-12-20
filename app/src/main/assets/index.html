@@ -478,7 +478,7 @@
 
     <div class="row">
       <div style="display:flex;gap:8px;align-items:center">
-        <div class="swatch" style="background:#FFE600" onclick="updateSelectedTextProp('color','#FFE600')"></div>
+        <div class="swatch" style="background:#FFFF00" onclick="updateSelectedTextProp('color','#FFFF00')"></div><div class="swatch" style="background:#FFE600" onclick="updateSelectedTextProp('color','#FFE600')"></div>
         <div class="swatch" style="background:#FFFFFF" onclick="updateSelectedTextProp('color','#FFFFFF')"></div>
         <div class="swatch" style="background:#00E5FF" onclick="updateSelectedTextProp('color','#00E5FF')"></div>
         <div class="swatch" style="background:#FF375F" onclick="updateSelectedTextProp('color','#FF375F')"></div>
@@ -1129,12 +1129,12 @@ function drawPreviewOverlays() {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = strokePx * 1.45;
+    ctx.lineWidth = strokePx * 1.65;
     ctx.fillStyle = item.color || '#FFE600';
 
     lines.forEach((line, i) => {
       const ly = topY + (i + 0.5) * lineH;
-      if (strokePx > 0.3) ctx.strokeText(line, 0, ly);
+      if (strokePx > 0.3) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 4 * refScale; ctx.shadowOffsetY = 2 * refScale; ctx.strokeText(line, 0, ly); ctx.restore(); }
       ctx.fillText(line, 0, ly);
     });
     ctx.restore();
@@ -1556,7 +1556,7 @@ function addCustomText() {
     text: 'AKS Video Studio',
     start: t, end: Math.min(state.duration || 60, t + 5),
     x: 50, y: 50, w: 82, size: 30, weight: 800, stroke: 14,
-    lh: 1.35, ls: 0, color: '#FFE600', bg: false,
+    lh: 1.35, ls: 0, color: '#FFFF00', bg: false,
     fixedBottom: false, max2Lines: false, font: 'system', rot: 0
   };
   state.texts.push(item);
@@ -1649,7 +1649,7 @@ document.getElementById('srtFileIn').addEventListener('change', e => {
         id: 'srt_' + i + '_' + Date.now(), isSrt: true,
         text: p.text, start: p.start, end: p.end,
         x: 50, y: 92, w: 88, size: 22, weight: 800, stroke: 14,
-        lh: 1.38, ls: 0, color: '#FFE600', bg: false,
+        lh: 1.38, ls: 0, color: '#FFFF00', bg: false,
         fixedBottom: true, max2Lines: true, font: 'system', rot: 0
       });
     });
