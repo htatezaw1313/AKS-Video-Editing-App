@@ -360,7 +360,7 @@
   <div class="home-header">
     <div>
       <div class="home-title">Projects</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App v2.0 • Hardware GPU</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App v2.1 • Hardware GPU</div>
     </div>
     <div class="home-badge">VN + CapCut Studio</div>
   </div>
@@ -494,6 +494,11 @@
       <button class="pill" onclick="document.getElementById('srtFileIn').click()">📄 Import .SRT</button>
       <button class="pill" onclick="addCustomText()">➕ စာသားအသစ်</button>
       <button class="pill" style="border-color:var(--cyan);color:var(--cyan)" onclick="centerSelectedX()">⌖ Center X</button>
+    </div>
+
+    <div class="row">
+      <button class="pill" style="flex:1;border-color:rgba(255,255,0,0.4);color:var(--yellow)" onclick="shiftAllSrtToPlayhead()">📍 SRT ကို Playhead မှစ</button>
+      <button class="pill" style="flex:1;border-color:rgba(90,200,250,0.4);color:#5AC8FA" onclick="shiftAllSrtToStart()">⏮ SRT ကို 0:00 မှစ</button>
     </div>
 
     <textarea id="txtContent" rows="2" placeholder="စာတန်း ရိုက်ထည့်ပါ..." oninput="updateSelectedTextProp('text', this.value)"></textarea>
@@ -2035,19 +2040,101 @@ function splitSelectedAtPlayhead() {
   renderTimeline();
 }
 
+function rippleShiftItems(items, delStart, delEnd, newTotalDur) {
+  const delDur = Math.max(0, delEnd - delStart);
+  if (delDur <= 0) return items;
+  const out = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    let s = it.start, e = it.end;
+    if (e <= delStart) {
+      // Strictly before deleted clip -> unchanged
+    } else if (s >= delEnd) {
+      // Strictly after deleted clip -> ripple shift LEFT with video!
+      s -= delDur;
+      e -= delDur;
+    } else if (s >= delStart && e <= delEnd) {
+      // Inside deleted clip -> remove along with clip
+      continue;
+    } else if (s < delStart && e > delEnd) {
+      // Spans across entire deleted clip (e.g., Logo / Blur) -> shorten by delDur
+      e -= delDur;
+    } else if (s < delStart && e > delStart && e <= delEnd) {
+      // Ends inside deleted clip -> trim at cut boundary
+      e = delStart;
+    } else if (s >= delStart && s < delEnd && e > delEnd) {
+      // Starts inside deleted clip, continues after -> start at cut boundary & shift end
+      s = delStart;
+      e -= delDur;
+    }
+    s = Math.max(0, s);
+    e = Math.min(newTotalDur, e);
+    if (e - s >= 0.04) {
+      it.start = s;
+      it.end = e;
+      out.push(it);
+    }
+  }
+  return out;
+}
+
+function shiftAllSrtToPlayhead() {
+  const srts = state.texts.filter(x => x.isSrt);
+  if (!srts.length) return toast('SRT စာတန်း မရှိသေးပါ');
+  pushHistory();
+  const minS = Math.min(...srts.map(x => x.start));
+  const delta = state.tlTime - minS;
+  for (let i = 0; i < srts.length; i++) {
+    srts[i].start = Math.max(0, srts[i].start + delta);
+    srts[i].end = Math.max(srts[i].start + 0.05, srts[i].end + delta);
+  }
+  rebuildSrtIndex();
+  renderTimeline();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  toast('SRT အားလုံးကို ' + fmtTime(state.tlTime) + ' မှစအောင် ရွှေ့ပြီးပါပြီ');
+}
+
+function shiftAllSrtToStart() {
+  const srts = state.texts.filter(x => x.isSrt);
+  if (!srts.length) return toast('SRT စာတန်း မရှိသေးပါ');
+  pushHistory();
+  const minS = Math.min(...srts.map(x => x.start));
+  const clipSrc0 = state.clips.length ? state.clips[0].srcStart : 0;
+  // If front video was cut & SRT still has uncut timestamps >= clipSrc0, subtract exact cut duration!
+  const delta = (clipSrc0 > 1 && minS >= clipSrc0 - 2) ? -clipSrc0 : -minS;
+  for (let i = 0; i < srts.length; i++) {
+    srts[i].start = Math.max(0, srts[i].start + delta);
+    srts[i].end = Math.max(srts[i].start + 0.05, srts[i].end + delta);
+  }
+  rebuildSrtIndex();
+  renderTimeline();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  toast('SRT အားလုံးကို Timeline အစ (0:00) နဲ့ ညှိပြီးပါပြီ');
+}
+
 function deleteSelected() {
   if (!state.selected) return toast('ဖျက်မည့်အရာကို အရင်ထောက်ပါ');
   if (state.selected.type === 'video') {
     if (state.clips.length <= 1) return toast('နောက်ဆုံး Video Clip ကို ဖျက်၍မရပါ');
     pushHistory();
-    // Calculate where the deleted clip was on timeline so playhead snaps cleanly
-    let delIdx = state.clips.findIndex(c => c.id === state.selected.id);
+    // Calculate exact deleted range [delStartTl, delEndTl] on edited timeline
+    const delIdx = state.clips.findIndex(c => c.id === state.selected.id);
+    if (delIdx < 0) return;
     let delStartTl = 0;
     for (let i = 0; i < delIdx; i++) delStartTl += (state.clips[i].srcEnd - state.clips[i].srcStart);
-    state.clips.splice(delIdx, 1);
+    const delDur = Math.max(0, state.clips[delIdx].srcEnd - state.clips[delIdx].srcStart);
+    const delEndTl = delStartTl + delDur;
 
+    state.clips.splice(delIdx, 1);
     const newDur = getTimelineDuration();
-    // Snap playhead to where the deleted clip began (or new end if back clip deleted!)
+
+    // VN-Style Ripple-Delete: shift & trim all SRTs, Texts, Logos & Blur Boxes WITH the video!
+    state.texts = rippleShiftItems(state.texts, delStartTl, delEndTl, newDur);
+    state.visuals = rippleShiftItems(state.visuals, delStartTl, delEndTl, newDur);
+    rebuildSrtIndex();
+
     const targetTl = Math.max(0, Math.min(newDur, delStartTl));
     state.selected = null;
     seekVideoToTimeline(targetTl, true);
@@ -2055,7 +2142,7 @@ function deleteSelected() {
     renderCtxBar();
     drawPreviewOverlays();
     updateSelBoxDOM();
-    toast('Clip ဖျက်ပြီး • စုစုပေါင်းကြာချိန်: ' + fmtTime(newDur));
+    toast('Clip နှင့် စာတန်းများ ချိန်ညှိပြီး • ' + fmtTime(newDur));
     return;
   }
 
@@ -2175,11 +2262,17 @@ document.getElementById('srtFileIn').addEventListener('change', e => {
     pushHistory();
     state.texts = state.texts.filter(x => !x.isSrt);
     const stamp = Date.now();
+    const clipSrc0 = state.clips.length ? state.clips[0].srcStart : 0;
+    const minP = Math.min(...parsed.map(p => p.start));
+    const autoShift = (clipSrc0 > 5 && minP >= clipSrc0 - 2) ? -clipSrc0 : 0;
+    const maxDur = Math.max(getTimelineDuration(), 36000);
     for (let i = 0; i < parsed.length; i++) {
       const p = parsed[i];
+      const s = Math.max(0, p.start + autoShift);
+      const e = Math.min(maxDur, Math.max(s + 0.05, p.end + autoShift));
       state.texts.push({
         id: 'srt_' + i + '_' + stamp, isSrt: true,
-        text: p.text, start: p.start, end: p.end,
+        text: p.text, start: s, end: e,
         x: 50, y: 92, w: 88, size: 22, weight: 800, stroke: 14,
         lh: 1.38, ls: 0, color: '#FFFF00', bg: false,
         fixedBottom: true, max2Lines: true, font: 'system', rot: 0
