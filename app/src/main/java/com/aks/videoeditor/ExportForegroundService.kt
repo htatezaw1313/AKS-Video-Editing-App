@@ -182,7 +182,7 @@ class ExportForegroundService : Service() {
                         override fun getSpeed(timeUs: Long): Float = speed
                         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
                     }
-                    val speedPair = Effects.createExperimentalSpeedChangingEffect(sp)
+                    val speedPair = Effects.createExperimentalSpeedChangingEffects(sp)
                     itemAudioProcs.add(speedPair.first)
                     itemVideoEffects.add(speedPair.second)
                 }
@@ -248,7 +248,7 @@ class ExportForegroundService : Service() {
                     visualItems = visuals,
                     customFontPath = customFontPath.ifEmpty { null }
                 )
-                compVideoEffects.add(OverlayEffect(ImmutableList.of(overlay)))
+                compVideoEffects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
             }
 
             val sequences = ArrayList<EditedMediaItemSequence>()
