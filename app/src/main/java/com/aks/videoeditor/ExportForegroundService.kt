@@ -117,7 +117,7 @@ class ExportForegroundService : Service() {
             val outH = cfg.optInt("outH", 720).let { if (it % 2 != 0) it + 1 else it }
             val fps = cfg.optInt("fps", 30)
             val bitrateMbps = cfg.optDouble("bitrateMbps", 8.0)
-            val bitrateBps = (bitrateMbps * 1_000_000.0).toInt().coerceAtLeast(1_000_000)
+            val bitrateBps = (bitrateMbps * 1_000_000.0).toInt().coerceAtLeast(300_000)
             val mirror = cfg.optBoolean("mirror", false)
             val speed = cfg.optDouble("speed", 1.0).toFloat().coerceIn(0.25f, 4.0f)
             val muteOriginal = cfg.optBoolean("muteOriginal", false)

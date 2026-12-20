@@ -277,6 +277,48 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun listSavedFonts(): String {
+            return try {
+                val fontsDir = File(filesDir, "fonts").apply { mkdirs() }
+                val arr = org.json.JSONArray()
+                val files = fontsDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+                for (f in files) {
+                    if (f.isFile && (f.name.endsWith(".ttf", true) || f.name.endsWith(".otf", true))) {
+                        val o = JSONObject().apply {
+                            put("name", f.name)
+                            put("path", f.absolutePath)
+                        }
+                        arr.put(o)
+                    }
+                }
+                arr.toString()
+            } catch (_: Exception) {
+                "[]"
+            }
+        }
+
+        @JavascriptInterface
+        fun getFontBase64(path: String): String {
+            return try {
+                val f = File(path)
+                if (!f.exists()) return ""
+                Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteSavedFont(path: String): Boolean {
+            return try {
+                val f = File(path)
+                if (f.exists()) f.delete() else false
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun startNativeExport(configJson: String) {
             runOnUiThread {
                 requestRuntimePermissions()

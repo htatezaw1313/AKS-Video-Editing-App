@@ -371,7 +371,7 @@
   <div class="home-header">
     <div>
       <div class="home-title">Projects</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App v2.2 • Hardware GPU</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App v2.4 • Hardware GPU</div>
     </div>
     <div class="home-badge">VN + CapCut Studio</div>
   </div>
@@ -522,12 +522,13 @@
     </div>
 
     <div class="row">
-      <div class="pill-row">
-        <button class="pill" id="fontSys" onclick="pushHistory();updateSelectedTextProp('font','system')">Phone Original</button>
-        <button class="pill" id="fontSerif" onclick="pushHistory();updateSelectedTextProp('font','serif')">Noto/Serif</button>
-        <button class="pill" id="fontCustom" onclick="document.getElementById('fontFileIn').click()">+ Import .TTF</button>
+      <div class="pill-row" id="fontPillRow">
+        <button class="pill" id="fontSys" onclick="pushHistory();selectBuiltInFont('system')">Phone Original</button>
+        <button class="pill" id="fontSerif" onclick="pushHistory();selectBuiltInFont('serif')">Noto/Serif</button>
+        <button class="pill" id="fontCustom" style="border-color:var(--blue);color:#5AC8FA" onclick="document.getElementById('fontFileIn').click()">+ Import .TTF</button>
       </div>
     </div>
+    <div id="savedFontsRow" class="pill-row" style="display:none"></div>
 
     <div class="grid2">
       <div class="field">
@@ -535,8 +536,8 @@
         <input type="range" id="rngSize" min="6" max="64" step="1" onchange="pushHistory()" oninput="updateSelectedTextProp('size', +this.value)" />
       </div>
       <div class="field">
-        <label><span>Bold / Weight</span><b id="valWeight">800</b></label>
-        <input type="range" id="rngWeight" min="400" max="900" step="100" onchange="pushHistory()" oninput="updateSelectedTextProp('weight', +this.value)" />
+        <label><span>Bold (အထူ/အပါး)</span><b id="valBold">0.8</b></label>
+        <input type="range" id="rngBold" min="0" max="4" step="0.1" onchange="pushHistory()" oninput="updateSelectedTextProp('bold', +this.value)" />
       </div>
       <div class="field">
         <label><span>Black Stroke (0–40px)</span><b id="valStroke">14px</b></label>
@@ -697,8 +698,13 @@
         <input type="range" id="expFps" min="24" max="60" step="6" value="30" oninput="updateExportEstimate()" />
       </div>
       <div class="field">
-        <label><span>Bitrate</span><b id="expBitLbl">8 Mbps</b></label>
-        <input type="range" id="expBit" min="2" max="50" step="1" value="8" oninput="updateExportEstimate()" />
+        <label><span>Bitrate (Mbps)</span><b id="expBitLbl">4.0 Mbps</b></label>
+        <input type="range" id="expBit" min="0.5" max="50" step="0.1" value="4.0" oninput="syncBitrateFromRange(this.value)" />
+        <div style="display:flex;gap:4px;margin-top:6px;align-items:center">
+          <button class="mini-btn" style="width:32px;height:28px;font-size:11px" onclick="stepBitrate(-0.1)">-0.1</button>
+          <input type="number" id="expBitNum" class="txt-in" style="padding:4px 8px;font-size:12px;text-align:center;height:28px" min="0.5" max="50" step="0.1" value="4.0" oninput="syncBitrateFromNum(this.value)" />
+          <button class="mini-btn" style="width:32px;height:28px;font-size:11px" onclick="stepBitrate(0.1)">+0.1</button>
+        </div>
       </div>
     </div>
 
@@ -1391,10 +1397,11 @@ function wrapTextMyanmarSafe(c, text, maxW, maxLines) {
   return lines;
 }
 
-function getFontCss(mode, sizePx, weight) {
+function getFontCss(mode, sizePx, weight, customCssName) {
   let fam = '-apple-system, BlinkMacSystemFont, "Noto Sans Myanmar", Roboto, sans-serif';
   if (mode === 'serif') fam = 'Georgia, "Noto Serif Myanmar", serif';
-  if (mode === 'custom' && state.customFontLoadedName) fam = `"${state.customFontLoadedName}", ${fam}`;
+  const cName = customCssName || state.customFontLoadedName;
+  if (mode === 'custom' && cName) fam = `"${cName}", ${fam}`;
   return `${weight} ${sizePx}px ${fam}`;
 }
 
@@ -1458,7 +1465,9 @@ function drawPreviewOverlays() {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((item.rot || 0) * Math.PI / 180);
-    ctx.font = getFontCss(item.font || 'system', fontSize, item.weight || 800);
+    const boldVal = item.bold !== undefined ? Number(item.bold) : 0.8;
+    const boldPx = Math.max(0, boldVal * refScale);
+    ctx.font = getFontCss(item.font || 'system', fontSize, 500, item.fontCssName);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) ctx.letterSpacing = ((item.ls || 0) * refScale) + 'px';
@@ -1490,7 +1499,7 @@ function drawPreviewOverlays() {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = strokePx * 1.65;
+    ctx.lineWidth = (strokePx * 1.65) + (boldPx * 1.1);
     ctx.fillStyle = item.color || '#FFFF00';
 
     for (let i = 0; i < lines.length; i++) {
@@ -1504,14 +1513,14 @@ function drawPreviewOverlays() {
         ctx.strokeText(line, 0, ly);
         ctx.restore();
       }
-      ctx.fillText(line, 0, ly);
-      if ((item.weight || 800) >= 700) {
+      if (boldPx > 0.05) {
         ctx.save();
         ctx.strokeStyle = item.color || '#FFFF00';
-        ctx.lineWidth = Math.max(0.6, fontSize * 0.036);
+        ctx.lineWidth = boldPx;
         ctx.strokeText(line, 0, ly);
         ctx.restore();
       }
+      ctx.fillText(line, 0, ly);
     }
     ctx.restore();
   }
@@ -2185,7 +2194,7 @@ function addCustomText() {
     id: 'txt_' + Date.now(), isSrt: false,
     text: 'AKS Video Studio',
     start: t, end: Math.min(dur, t + 5),
-    x: 50, y: 50, w: 82, size: 30, weight: 800, stroke: 14,
+    x: 50, y: 50, w: 82, size: 30, weight: 500, bold: 1.0, stroke: 14,
     lh: 1.35, ls: 0, color: '#FFFF00', bg: false,
     fixedBottom: false, max2Lines: false, font: 'system', rot: 0
   };
@@ -2203,6 +2212,7 @@ function openTextStudio() {
     selectItem(obj.isSrt ? 'srt' : 'text', obj.id);
   }
   syncTextStudioUI(obj);
+  renderSavedFontsUI();
   openSheet('textSheet');
 }
 
@@ -2211,7 +2221,8 @@ function syncTextStudioUI(o) {
   document.getElementById('chkFixedBottom').checked = !!o.fixedBottom;
   document.getElementById('chkMax2').checked = !!o.max2Lines;
   document.getElementById('rngSize').value = o.size; document.getElementById('valSize').textContent = o.size + 'px';
-  document.getElementById('rngWeight').value = o.weight; document.getElementById('valWeight').textContent = o.weight;
+  const bVal = o.bold !== undefined ? Number(o.bold) : 0.8;
+  document.getElementById('rngBold').value = bVal; document.getElementById('valBold').textContent = bVal.toFixed(1);
   document.getElementById('rngStroke').value = o.stroke; document.getElementById('valStroke').textContent = o.stroke + 'px';
   document.getElementById('rngLh').value = o.lh; document.getElementById('valLh').textContent = Number(o.lh).toFixed(2);
   document.getElementById('rngLs').value = o.ls; document.getElementById('valLs').textContent = o.ls + 'px';
@@ -2256,9 +2267,9 @@ function applyStyleToAllSrt() {
     const s = state.texts[i];
     if (!s.isSrt) continue;
     Object.assign(s, {
-      x: o.x, y: o.y, w: o.w, size: o.size, weight: o.weight, stroke: o.stroke,
+      x: o.x, y: o.y, w: o.w, size: o.size, weight: o.weight, bold: o.bold !== undefined ? o.bold : 0.8, stroke: o.stroke,
       lh: o.lh, ls: o.ls, color: o.color, bg: o.bg,
-      fixedBottom: o.fixedBottom, max2Lines: o.max2Lines, font: o.font, rot: o.rot
+      fixedBottom: o.fixedBottom, max2Lines: o.max2Lines, font: o.font, fontPath: o.fontPath, fontCssName: o.fontCssName, rot: o.rot
     });
     cnt++;
   }
@@ -2288,7 +2299,7 @@ document.getElementById('srtFileIn').addEventListener('change', e => {
       state.texts.push({
         id: 'srt_' + i + '_' + stamp, isSrt: true,
         text: p.text, start: s, end: e,
-        x: 50, y: 92, w: 88, size: 22, weight: 800, stroke: 14,
+        x: 50, y: 92, w: 88, size: 22, weight: 500, bold: 0.8, stroke: 14,
         lh: 1.38, ls: 0, color: '#FFFF00', bg: false,
         fixedBottom: true, max2Lines: true, font: 'system', rot: 0
       });
@@ -2320,24 +2331,112 @@ function parseSrt(raw) {
   return out;
 }
 
+let savedFonts = []; // [{name, path, cssName}]
+
+async function loadSavedFontsFromDevice() {
+  if (!isNative() || typeof window.AndroidBridge.listSavedFonts !== 'function') return;
+  try {
+    const list = JSON.parse(window.AndroidBridge.listSavedFonts() || '[]');
+    savedFonts = [];
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const cssName = 'AKSSavedFont_' + i + '_' + item.name.replace(/[^a-zA-Z0-9]/g, '');
+      const b64 = window.AndroidBridge.getFontBase64(item.path);
+      if (b64) {
+        try {
+          const face = new FontFace(cssName, `url(data:font/ttf;base64,${b64})`);
+          await face.load();
+          document.fonts.add(face);
+          savedFonts.push({ name: item.name, path: item.path, cssName });
+        } catch (_) {}
+      }
+    }
+    if (savedFonts.length && !state.customFontPath) {
+      state.customFontPath = savedFonts[0].path;
+      state.customFontLoadedName = savedFonts[0].cssName;
+    }
+    renderSavedFontsUI();
+  } catch (_) {}
+}
+
+function renderSavedFontsUI() {
+  const row = document.getElementById('savedFontsRow');
+  if (!row) return;
+  if (!savedFonts.length) {
+    row.style.display = 'none';
+    row.innerHTML = '';
+    return;
+  }
+  row.style.display = 'flex';
+  const curObj = getSelectedObj();
+  const activePath = curObj?.fontPath || state.customFontPath;
+  row.innerHTML = savedFonts.map((f, idx) => {
+    const shortName = f.name.replace(/\.(ttf|otf)$/i, '').slice(0, 18);
+    const isAct = curObj?.font === 'custom' && activePath === f.path;
+    return `<button class="pill ${isAct ? 'active' : ''}" onclick="selectSavedFont(${idx})">Aa ${escapeHtml(shortName)}</button>`;
+  }).join('');
+}
+
+function selectBuiltInFont(mode) {
+  const o = getSelectedObj();
+  if (!o || o.text === undefined) return;
+  o.font = mode;
+  syncTextStudioUI(o);
+  renderSavedFontsUI();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+}
+
+function selectSavedFont(idx) {
+  const f = savedFonts[idx];
+  if (!f) return;
+  const o = getSelectedObj();
+  if (!o || o.text === undefined) return;
+  pushHistory();
+  state.customFontPath = f.path;
+  state.customFontLoadedName = f.cssName;
+  o.font = 'custom';
+  o.fontPath = f.path;
+  o.fontCssName = f.cssName;
+  syncTextStudioUI(o);
+  renderSavedFontsUI();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  toast('Font ပြောင်းပြီးပါပြီ: ' + f.name);
+}
+
 document.getElementById('fontFileIn').addEventListener('change', e => {
   const f = e.target.files[0];
   if (!f) return;
   const reader = new FileReader();
   reader.onload = async () => {
     const dataUrl = reader.result;
-    const fontName = 'AKSCustomFont_' + Date.now();
+    const cssName = 'AKSCustomFont_' + Date.now();
     try {
-      const face = new FontFace(fontName, `url(${dataUrl})`);
+      const face = new FontFace(cssName, `url(${dataUrl})`);
       await face.load();
       document.fonts.add(face);
-      state.customFontLoadedName = fontName;
+      state.customFontLoadedName = cssName;
+      let savedPath = '';
       if (isNative()) {
-        state.customFontPath = window.AndroidBridge.saveCustomFont(f.name, dataUrl);
+        savedPath = window.AndroidBridge.saveCustomFont(f.name, dataUrl);
+        state.customFontPath = savedPath;
       }
-      pushHistory();
-      updateSelectedTextProp('font', 'custom');
-      toast('Font ထည့်ပြီးပါပြီ: ' + f.name);
+      // Update savedFonts list immediately so button appears right away
+      savedFonts = savedFonts.filter(x => x.path !== savedPath && x.name !== f.name);
+      savedFonts.unshift({ name: f.name, path: savedPath || cssName, cssName });
+      const o = getSelectedObj();
+      if (o && o.text !== undefined) {
+        pushHistory();
+        o.font = 'custom';
+        o.fontPath = savedPath || cssName;
+        o.fontCssName = cssName;
+        syncTextStudioUI(o);
+      }
+      renderSavedFontsUI();
+      drawPreviewOverlays();
+      updateSelBoxDOM();
+      toast('Font အမြဲသိမ်းပြီးပါပြီ: ' + f.name);
     } catch (err) {
       toast('Font load မရပါ');
     }
@@ -2463,11 +2562,33 @@ function getEffectiveDuration() {
   return ranged / (state.speed || 1);
 }
 
+function syncBitrateFromRange(v) {
+  const num = Math.max(0.5, Math.min(50, Math.round(parseFloat(v) * 10) / 10));
+  document.getElementById('expBitNum').value = num.toFixed(1);
+  updateExportEstimate();
+}
+
+function syncBitrateFromNum(v) {
+  const parsed = parseFloat(v);
+  if (!isFinite(parsed)) return;
+  const num = Math.max(0.5, Math.min(50, Math.round(parsed * 10) / 10));
+  document.getElementById('expBit').value = num;
+  updateExportEstimate();
+}
+
+function stepBitrate(delta) {
+  const cur = parseFloat(document.getElementById('expBit').value) || 4.0;
+  const next = Math.max(0.5, Math.min(50, Math.round((cur + delta) * 10) / 10));
+  document.getElementById('expBit').value = next;
+  document.getElementById('expBitNum').value = next.toFixed(1);
+  updateExportEstimate();
+}
+
 function updateExportEstimate() {
   const fps = +document.getElementById('expFps').value;
-  const bit = +document.getElementById('expBit').value;
+  const bit = Math.max(0.5, parseFloat(document.getElementById('expBit').value) || 4.0);
   document.getElementById('expFpsLbl').textContent = fps + ' fps';
-  document.getElementById('expBitLbl').textContent = bit + ' Mbps';
+  document.getElementById('expBitLbl').textContent = bit.toFixed(1) + ' Mbps';
   const dur = getEffectiveDuration();
   const estMb = ((bit * 1_000_000 + 192_000) * dur) / (8 * 1024 * 1024);
   document.getElementById('estMbLbl').textContent = estMb.toFixed(1) + ' MB';
@@ -2481,7 +2602,7 @@ function startHardwareExport() {
 
   const { outW, outH } = getExportDimensions();
   const fps = +document.getElementById('expFps').value;
-  const bitrateMbps = +document.getElementById('expBit').value;
+  const bitrateMbps = Math.max(0.5, parseFloat(document.getElementById('expBit').value) || 4.0);
   const totalDur = getTimelineDuration();
   const rangeStart = state.expRange === '10s' ? state.tlTime : 0;
   const rangeEnd = state.expRange === '10s' ? Math.min(totalDur, state.tlTime + 10) : totalDur;
@@ -2566,6 +2687,7 @@ window.onAndroidBack = function() {
 };
 
 renderProjects();
+loadSavedFontsFromDevice();
 </script>
 </body>
 </html>

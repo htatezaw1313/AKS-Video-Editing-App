@@ -23,6 +23,7 @@ data class TextOverlayItem(
     val w: Float,
     val size: Float,
     val weight: Int,
+    val bold: Float,
     val stroke: Float,
     val lineHeight: Float,
     val letterSpace: Float,
@@ -183,19 +184,29 @@ class AksCanvasOverlay(
         val strokePx = max(0f, t.stroke * refScale)
         val lineHeightPx = fontSizePx * t.lineHeight
 
-        val tf = resolveTypeface(t.fontMode, t.weight)
+        val boldPx = max(0f, t.bold * refScale)
+        val tf = resolveTypeface(t.fontMode, 500)
         fillPaint.typeface = tf
-        fillPaint.isFakeBoldText = t.weight >= 700
+        fillPaint.isFakeBoldText = false
         fillPaint.textSize = fontSizePx
         fillPaint.letterSpacing = (t.letterSpace / max(1f, t.size)) * 0.6f
         fillPaint.color = try { Color.parseColor(t.color) } catch (_: Exception) { Color.parseColor("#FFFF00") }
+        if (boldPx > 0.05f) {
+            fillPaint.style = Paint.Style.FILL_AND_STROKE
+            fillPaint.strokeWidth = boldPx
+            fillPaint.strokeJoin = Paint.Join.ROUND
+            fillPaint.strokeCap = Paint.Cap.ROUND
+        } else {
+            fillPaint.style = Paint.Style.FILL
+            fillPaint.strokeWidth = 0f
+        }
 
         strokePaint.typeface = tf
-        strokePaint.isFakeBoldText = t.weight >= 700
+        strokePaint.isFakeBoldText = false
         strokePaint.textSize = fontSizePx
         strokePaint.letterSpacing = fillPaint.letterSpacing
         strokePaint.color = Color.BLACK
-        strokePaint.strokeWidth = strokePx * 1.65f
+        strokePaint.strokeWidth = (strokePx * 1.65f) + (boldPx * 1.1f)
         strokePaint.setShadowLayer(4f * refScale, 0f, 2f * refScale, Color.argb(215, 0, 0, 0))
 
         val lines = wrapTextMyanmarSafe(t.text, fillPaint, maxBoxW, if (t.max2Lines) 2 else 0)
@@ -354,7 +365,8 @@ class AksCanvasOverlay(
                         y = o.optDouble("y", 88.0).toFloat(),
                         w = o.optDouble("w", 86.0).toFloat(),
                         size = o.optDouble("size", 24.0).toFloat(),
-                        weight = o.optInt("weight", 800),
+                        weight = o.optInt("weight", 500),
+                        bold = o.optDouble("bold", 0.8).toFloat().coerceIn(0f, 4f),
                         stroke = o.optDouble("stroke", 12.0).toFloat(),
                         lineHeight = o.optDouble("lh", 1.38).toFloat(),
                         letterSpace = o.optDouble("ls", 0.0).toFloat(),
