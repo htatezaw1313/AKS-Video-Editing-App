@@ -182,7 +182,7 @@ class ExportForegroundService : Service() {
                         override fun getSpeed(timeUs: Long): Float = speed
                         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
                     }
-                    val speedPair = Effects.createExperimentalSpeedChangingEffects(sp)
+                    val speedPair = Effects.createExperimentalSpeedChangingEffect(sp)
                     itemAudioProcs.add(speedPair.first)
                     itemVideoEffects.add(speedPair.second)
                 }
