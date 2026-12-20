@@ -93,7 +93,10 @@
   .stage-wrap {
     flex: 0 0 38vh; min-height: 210px; max-height: 43vh;
     background: #000; position: relative; display: flex; align-items: center; justify-content: center;
-    overflow: hidden;
+    overflow: hidden; transition: flex-basis 0.15s ease;
+  }
+  body.sheet-open .stage-wrap {
+    flex: 0 0 34vh; min-height: 165px; max-height: 36vh;
   }
   .stage-box {
     position: relative; background: #000; overflow: visible;
@@ -261,18 +264,19 @@
     border-radius: 50%; background: #fff;
   }
 
-  /* FLOATING VN CONTEXT BAR */
+  /* DOCKED VN CONTEXT BAR (Never covers SRT or any timeline track!) */
   #ctxBar {
-    position: absolute; left: 52px; right: 10px; top: 6px; z-index: 15;
-    display: none; border-radius: 12px; padding: 6px 8px;
-    justify-content: space-around; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+    display: none; margin: 0; padding: 5px 8px; flex-shrink: 0;
+    justify-content: space-around; align-items: center;
+    border-bottom: 1px solid rgba(0,0,0,0.35); z-index: 15;
   }
   #ctxBar.yellow { background: #FFD60A; color: #111; }
   #ctxBar.teal { background: #0E7C74; color: #fff; }
   .ctx-btn {
     background: transparent; border: none; color: inherit;
-    font-size: 11px; font-weight: 800; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+    font-size: 11px; font-weight: 800; padding: 2px 6px; display: flex; flex-direction: row; align-items: center; gap: 4px; cursor: pointer;
   }
+  .tl-clip.compact { padding: 0; border-radius: 3px; border-width: 1px; }
 
   /* BOTTOM TOOLBAR */
   .bottom-bar {
@@ -287,24 +291,31 @@
   .tool-item.active { background: rgba(10,132,255,0.2); color: #5AC8FA; }
   .tool-ico { font-size: 16px; line-height: 1; }
 
-  /* DRAWER / SHEET */
+  /* DRAWER / SHEET (Never covers preview stage; never squishes textarea/top rows!) */
   .sheet {
-    position: fixed; left: 0; right: 0; bottom: 0; max-height: 64vh;
+    position: fixed; left: 0; right: 0; bottom: 0;
+    max-height: calc(100vh - 48px - 36vh - 4px);
     background: var(--panel); border-top: 1px solid var(--border);
-    border-radius: 18px 18px 0 0; z-index: 40; display: none; flex-direction: column;
-    box-shadow: 0 -10px 30px rgba(0,0,0,0.7);
+    border-radius: 16px 16px 0 0; z-index: 40; display: none; flex-direction: column;
+    box-shadow: 0 -8px 26px rgba(0,0,0,0.75);
   }
   .sheet.open { display: flex; }
   .sheet-head {
-    padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px; display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
-  .sheet-title { font-size: 15px; font-weight: 800; }
+  .sheet-title { font-size: 14px; font-weight: 800; }
   .done-btn {
     background: var(--blue); color: #fff; border: none; border-radius: 9px;
     padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
   }
-  .sheet-body { overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .sheet-body {
+    flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    display: block; padding: 10px 14px 28px;
+  }
+  .sheet-body > * { margin-bottom: 10px; }
+  .sheet-body > *:last-child { margin-bottom: 0; }
+  #txtContent { min-height: 66px; line-height: 1.45; font-size: 15px; display: block; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .field label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
@@ -360,7 +371,7 @@
   <div class="home-header">
     <div>
       <div class="home-title">Projects</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App v2.1 • Hardware GPU</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App v2.2 • Hardware GPU</div>
     </div>
     <div class="home-badge">VN + CapCut Studio</div>
   </div>
@@ -440,9 +451,11 @@
     </div>
   </div>
 
+  <!-- DOCKED CONTEXT BAR (Never covers tracks) -->
+  <div id="ctxBar"></div>
+
   <!-- ZERO-LAG VIRTUAL VIEWPORT TIMELINE -->
   <div class="tl-area" id="tlArea">
-    <div id="ctxBar"></div>
     <div class="tl-left">
       <button class="track-add" onclick="pickAudioTrack()" title="Add Music">♫+</button>
       <button class="track-add" onclick="addCustomText()" title="Add Text">T+</button>
@@ -490,18 +503,18 @@
     <button class="done-btn" onclick="closeSheets()">Done</button>
   </div>
   <div class="sheet-body">
+    <textarea id="txtContent" rows="2" placeholder="စာတန်း ရိုက်ထည့်ပါ..." oninput="updateSelectedTextProp('text', this.value)"></textarea>
+
     <div class="row">
-      <button class="pill" onclick="document.getElementById('srtFileIn').click()">📄 Import .SRT</button>
-      <button class="pill" onclick="addCustomText()">➕ စာသားအသစ်</button>
-      <button class="pill" style="border-color:var(--cyan);color:var(--cyan)" onclick="centerSelectedX()">⌖ Center X</button>
+      <button class="pill" style="flex:1" onclick="document.getElementById('srtFileIn').click()">📄 Import .SRT</button>
+      <button class="pill" style="flex:1" onclick="addCustomText()">➕ စာသားအသစ်</button>
+      <button class="pill" style="border-color:var(--cyan);color:var(--cyan)" onclick="centerSelectedX()">⌖ Center</button>
     </div>
 
     <div class="row">
       <button class="pill" style="flex:1;border-color:rgba(255,255,0,0.4);color:var(--yellow)" onclick="shiftAllSrtToPlayhead()">📍 SRT ကို Playhead မှစ</button>
       <button class="pill" style="flex:1;border-color:rgba(90,200,250,0.4);color:#5AC8FA" onclick="shiftAllSrtToStart()">⏮ SRT ကို 0:00 မှစ</button>
     </div>
-
-    <textarea id="txtContent" rows="2" placeholder="စာတန်း ရိုက်ထည့်ပါ..." oninput="updateSelectedTextProp('text', this.value)"></textarea>
 
     <div class="row">
       <label class="chk-lbl"><input type="checkbox" id="chkFixedBottom" onchange="pushHistory();updateSelectedTextProp('fixedBottom', this.checked)" /> Fixed Bottom (အောက်ကြောင်းပုံသေ)</label>
@@ -1870,72 +1883,74 @@ function renderTimeline() {
     return `left:${cL.toFixed(1)}px;width:${Math.max(12, cR - cL).toFixed(1)}px`;
   };
 
-  // 2. Music Track
+  // 2. Music Track (Clean — no floating placeholder text!)
   if (state.bgmName) {
     const st = makeBoxStyle(0, dur);
     document.getElementById('trackMusic').innerHTML = st
       ? `<div class="tl-clip music" style="${st}">♫ ${escapeHtml(state.bgmName)}</div>` : '';
   } else {
-    document.getElementById('trackMusic').innerHTML = `<div class="tl-placeholder">Tap ♫+ to add music</div>`;
+    document.getElementById('trackMusic').innerHTML = '';
   }
 
-  // 3. Custom Text Track
-  const hasCustom = state.texts.some(x => !x.isSrt);
-  if (!hasCustom) {
-    document.getElementById('trackText').innerHTML = `<div class="tl-placeholder">Tap T+ to add text</div>`;
-  } else {
-    let html = '';
-    for (let i = 0; i < state.texts.length; i++) {
-      const x = state.texts[i];
-      if (x.isSrt || x.end < visStart || x.start > visEnd) continue;
-      const st = makeBoxStyle(x.start, x.end);
-      if (!st) continue;
-      const sel = state.selected?.id === x.id ? 'selected' : '';
-      html += `<div class="tl-clip text ${sel}" style="${st}" onclick="onClipTap(event,'text','${x.id}')">${escapeHtml(x.text)}</div>`;
-    }
-    document.getElementById('trackText').innerHTML = html;
+  // 3. Custom Text Track (Clean — no floating placeholder text!)
+  let tHtml = '';
+  for (let i = 0; i < state.texts.length; i++) {
+    const x = state.texts[i];
+    if (x.isSrt || x.end < visStart || x.start > visEnd) continue;
+    const st = makeBoxStyle(x.start, x.end);
+    if (!st) continue;
+    const sel = state.selected?.id === x.id ? 'selected' : '';
+    tHtml += `<div class="tl-clip text ${sel}" style="${st}" onclick="onClipTap(event,'text','${x.id}')">${escapeHtml(x.text)}</div>`;
   }
+  document.getElementById('trackText').innerHTML = tHtml;
 
-  // 4. SRT Track (Binary search slice — instant even with 10,000+ SRTs!)
+  // 4. SRT Track (Full-width VN bars — NEVER cuts off on right side when zoomed out!)
   const srts = state.srtSorted;
   if (!srts.length) {
-    document.getElementById('trackSrt').innerHTML = `<div class="tl-placeholder">Tap SRT to import subtitles</div>`;
+    document.getElementById('trackSrt').innerHTML = '';
   } else {
     let lo = 0, hi = srts.length - 1, startIdx = srts.length;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       if (srts[mid].end >= visStart) { startIdx = mid; hi = mid - 1; } else { lo = mid + 1; }
     }
-    let html = '', rendered = 0;
-    for (let i = Math.max(0, startIdx - 2); i < srts.length && rendered < 90; i++) {
+    let sHtml = '';
+    let lastDrawnR = -9999;
+    const denseMode = px < 8;
+    for (let i = Math.max(0, startIdx - 1); i < srts.length; i++) {
       const x = srts[i];
       if (x.start > visEnd) break;
       if (x.end < visStart) continue;
-      const st = makeBoxStyle(x.start, x.end);
-      if (!st) continue;
-      const sel = state.selected?.id === x.id ? 'selected' : '';
-      html += `<div class="tl-clip srt ${sel}" style="${st}" onclick="onClipTap(event,'srt','${x.id}')">${escapeHtml(x.text)}</div>`;
-      rendered++;
+      const rawL = timeToX(x.start);
+      const rawR = timeToX(x.end);
+      const cL = Math.max(-4, rawL);
+      const cR = Math.min(vw + 4, rawR);
+      if (cR <= -4 || cL >= vw + 4) continue;
+      const wPx = Math.max(2, cR - cL);
+      const isSel = state.selected?.id === x.id;
+      // In ultra-zoomed-out view, skip sub-pixel duplicates so 10h SRTs stay 60fps across full screen
+      if (denseMode && !isSel && cL < lastDrawnR + 1.5 && cR <= lastDrawnR + 2.5) continue;
+      lastDrawnR = Math.max(lastDrawnR, cL + wPx);
+      const sel = isSel ? 'selected' : '';
+      const compact = wPx < 24 ? 'compact' : '';
+      const lbl = wPx >= 24 ? escapeHtml(x.text) : '';
+      sHtml += `<div class="tl-clip srt ${compact} ${sel}" style="left:${cL.toFixed(1)}px;width:${wPx.toFixed(1)}px" onclick="onClipTap(event,'srt','${x.id}')">${lbl}</div>`;
     }
-    document.getElementById('trackSrt').innerHTML = html;
+    document.getElementById('trackSrt').innerHTML = sHtml;
   }
 
-  // 5. Logo / Blur Track
-  if (!state.visuals.length) {
-    document.getElementById('trackVisual').innerHTML = `<div class="tl-placeholder">Tap 🖼+ to add Logo / Blur</div>`;
-  } else {
-    let html = '';
-    for (let i = 0; i < state.visuals.length; i++) {
-      const x = state.visuals[i];
-      if (x.end < visStart || x.start > visEnd) continue;
-      const st = makeBoxStyle(x.start, x.end);
-      if (!st) continue;
-      const sel = state.selected?.id === x.id ? 'selected' : '';
-      const lbl = x.kind === 'blur' ? '🌫 Blur Box' : '🖼 Logo';
-      html += `<div class="tl-clip visual ${sel}" style="${st}" onclick="onClipTap(event,'visual','${x.id}')">${lbl}</div>`;
-    }
-    document.getElementById('trackVisual').innerHTML = html;
+  // 5. Logo / Blur Track (Clean — no floating placeholder text!)
+  let vVisHtml = '';
+  for (let i = 0; i < state.visuals.length; i++) {
+    const x = state.visuals[i];
+    if (x.end < visStart || x.start > visEnd) continue;
+    const st = makeBoxStyle(x.start, x.end);
+    if (!st) continue;
+    const sel = state.selected?.id === x.id ? 'selected' : '';
+    const lbl = x.kind === 'blur' ? '🌫 Blur Box' : '🖼 Logo';
+    vVisHtml += `<div class="tl-clip visual ${sel}" style="${st}" onclick="onClipTap(event,'visual','${x.id}')">${lbl}</div>`;
   }
+  document.getElementById('trackVisual').innerHTML = vVisHtml;
 
   // 6. Video Clips Track (Exact Ripple Duration!)
   let acc = 0, vHtml = '';
@@ -2394,11 +2409,20 @@ function updateSelectedVisualProp(key, val) {
 
 /* ================= SHEETS ================= */
 function openSheet(id) {
-  closeSheets();
-  document.getElementById(id).classList.add('open');
+  closeSheets(true);
+  const el = document.getElementById(id);
+  el.classList.add('open');
+  document.body.classList.add('sheet-open');
+  const body = el.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+  requestAnimationFrame(() => resizeStage());
 }
-function closeSheets() {
+function closeSheets(keepClass = false) {
   document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
+  if (!keepClass) {
+    document.body.classList.remove('sheet-open');
+    requestAnimationFrame(() => resizeStage());
+  }
 }
 
 /* ================= EXPORT SETTINGS & NATIVE HARDWARE EXPORT ================= */
