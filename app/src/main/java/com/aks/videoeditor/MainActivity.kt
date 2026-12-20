@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
                         val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
                             type = "*/*"
                         }
-                        webFileChooserLauncher.launch(intent)
+                        val acc = fileChooserParams?.acceptTypes?.joinToString(",") ?: ""; if (!acc.contains("image/")) { intent.type = "*/*"; intent.removeExtra(Intent.EXTRA_MIME_TYPES) }; webFileChooserLauncher.launch(intent)
                         true
                     } catch (_: Exception) {
                         this@MainActivity.filePathCallback = null
