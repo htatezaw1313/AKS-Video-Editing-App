@@ -76,11 +76,11 @@ class AksCanvasOverlay(
     } catch (_: Exception) { null }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        isSubpixelTextFlag = true
+        isSubpixelText = true
         textAlign = Paint.Align.CENTER
     }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        isSubpixelTextFlag = true
+        isSubpixelText = true
         textAlign = Paint.Align.CENTER
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND

@@ -224,10 +224,10 @@ class ExportForegroundService : Service() {
 
             // 3. Output Aspect Ratio & Resolution
             compVideoEffects.add(
-                Presentation.createForWidthAndHeight(
+                androidx.media3.effect.Presentation.createForWidthAndHeight(
                     outW,
                     outH,
-                    Presentation.LAYOUT_SCALE_TO_FIT
+                    androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT
                 )
             )
 
