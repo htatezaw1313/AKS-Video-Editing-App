@@ -1,0 +1,264 @@
+package com.aks.videoeditor
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Base64
+import android.webkit.*
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.io.File
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+    private lateinit var mediaServer: LocalMediaServer
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var lastCustomFontPath: String = ""
+
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    private val pickVideoLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {}
+            val id = mediaServer.registerUri(uri)
+            val streamUrl = mediaServer.getUrlForId(id)
+            val name = mediaServer.getFileName(uri)
+            val sizeBytes = mediaServer.getFileSize(uri)
+            val payload = JSONObject().apply {
+                put("mediaId", id)
+                put("uri", uri.toString())
+                put("streamUrl", streamUrl)
+                put("name", name)
+                put("sizeBytes", sizeBytes)
+            }
+            evalJs("window.onNativeVideoPicked && window.onNativeVideoPicked(${JSONObject.quote(payload.toString())});")
+        }
+    }
+
+    private val pickAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {}
+            val id = mediaServer.registerUri(uri)
+            val streamUrl = mediaServer.getUrlForId(id)
+            val name = mediaServer.getFileName(uri)
+            val payload = JSONObject().apply {
+                put("uri", uri.toString())
+                put("streamUrl", streamUrl)
+                put("name", name)
+            }
+            evalJs("window.onNativeAudioPicked && window.onNativeAudioPicked(${JSONObject.quote(payload.toString())});")
+        }
+    }
+
+    private val webFileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        filePathCallback?.onReceiveValue(uris)
+        filePathCallback = null
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        requestRuntimePermissions()
+
+        mediaServer = LocalMediaServer(applicationContext)
+        mediaServer.start()
+
+        webView = WebView(this).apply {
+            setBackgroundColor(0xFF0A0B0E.toInt())
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    // Sync background export state if returning to app mid-export
+                    if (ExportForegroundService.isExporting) {
+                        sendExportEvent(
+                            ExportForegroundService.currentProgress,
+                            ExportForegroundService.currentStatus,
+                            false, null, null, null
+                        )
+                    }
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    this@MainActivity.filePathCallback?.onReceiveValue(null)
+                    this@MainActivity.filePathCallback = filePathCallback
+                    return try {
+                        val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                            type = "*/*"
+                        }
+                        webFileChooserLauncher.launch(intent)
+                        true
+                    } catch (_: Exception) {
+                        this@MainActivity.filePathCallback = null
+                        false
+                    }
+                }
+            }
+        }
+
+        setContentView(webView)
+        webView.loadUrl("file:///android_asset/index.html")
+
+        ExportForegroundService.progressCallback = { pct, status, done, error, savedPath, sizeMb ->
+            runOnUiThread {
+                sendExportEvent(pct, status, done, error, savedPath, sizeMb)
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                evalJs("window.onAndroidBack && window.onAndroidBack();")
+            }
+        })
+    }
+
+    private fun requestRuntimePermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    private fun sendExportEvent(
+        pct: Int,
+        status: String,
+        done: Boolean,
+        error: String?,
+        savedPath: String?,
+        sizeMb: String?
+    ) {
+        val obj = JSONObject().apply {
+            put("pct", pct)
+            put("status", status)
+            put("done", done)
+            put("error", error ?: JSONObject.NULL)
+            put("savedPath", savedPath ?: JSONObject.NULL)
+            put("sizeMb", sizeMb ?: JSONObject.NULL)
+        }
+        evalJs("window.onNativeExportEvent && window.onNativeExportEvent(${JSONObject.quote(obj.toString())});")
+    }
+
+    private fun evalJs(js: String) {
+        runOnUiThread {
+            try { webView.evaluateJavascript(js, null) } catch (_: Exception) {}
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        ExportForegroundService.progressCallback = null
+        mediaServer.stop()
+    }
+
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun isNativeApp(): Boolean = true
+
+        @JavascriptInterface
+        fun pickVideo() {
+            runOnUiThread {
+                pickVideoLauncher.launch(arrayOf("video/*"))
+            }
+        }
+
+        @JavascriptInterface
+        fun pickAudio() {
+            runOnUiThread {
+                pickAudioLauncher.launch(arrayOf("audio/*"))
+            }
+        }
+
+        @JavascriptInterface
+        fun saveCustomFont(fileName: String, base64Data: String): String {
+            return try {
+                val fontsDir = File(filesDir, "fonts").apply { mkdirs() }
+                val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val out = File(fontsDir, safeName)
+                val pure = if (base64Data.contains(",")) base64Data.substringAfter(",") else base64Data
+                val bytes = Base64.decode(pure, Base64.DEFAULT)
+                out.writeBytes(bytes)
+                lastCustomFontPath = out.absolutePath
+                out.absolutePath
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun startNativeExport(configJson: String) {
+            runOnUiThread {
+                requestRuntimePermissions()
+                try {
+                    val obj = JSONObject(configJson)
+                    if (obj.optString("customFontPath").isEmpty() && lastCustomFontPath.isNotEmpty()) {
+                        obj.put("customFontPath", lastCustomFontPath)
+                    }
+                    val cfgFile = File(cacheDir, "export_job_${System.currentTimeMillis()}.json")
+                    cfgFile.writeText(obj.toString(), Charsets.UTF_8)
+
+                    val intent = Intent(this@MainActivity, ExportForegroundService::class.java).apply {
+                        action = ExportForegroundService.ACTION_START
+                        putExtra(ExportForegroundService.EXTRA_CONFIG_PATH, cfgFile.absolutePath)
+                    }
+                    ContextCompat.startForegroundService(this@MainActivity, intent)
+                } catch (e: Exception) {
+                    sendExportEvent(0, e.localizedMessage ?: "Failed to start export", true, e.localizedMessage, null, null)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelNativeExport() {
+            runOnUiThread {
+                val intent = Intent(this@MainActivity, ExportForegroundService::class.java).apply {
+                    action = ExportForegroundService.ACTION_CANCEL
+                }
+                startService(intent)
+            }
+        }
+
+        @JavascriptInterface
+        fun minimizeApp() {
+            runOnUiThread { moveTaskToBack(true) }
+        }
+    }
+}

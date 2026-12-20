@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover" />
+<title>AKS Video Editing App</title>
+<style>
+  :root {
+    --bg: #0A0B0E;
+    --panel: #13151B;
+    --card: #1A1D26;
+    --border: #262A36;
+    --text: #F4F6FA;
+    --muted: #8E95A8;
+    --blue: #0A84FF;
+    --yellow: #FFE600;
+    --teal: #117A74;
+    --cyan: #00E5FF;
+    --orange: #D96B16;
+    --danger: #FF453A;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans Myanmar", "Padauk", Roboto, sans-serif;
+    overflow: hidden; touch-action: manipulation;
+  }
+
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; background: var(--bg); }
+  .screen.active { display: flex; }
+
+  /* HOME PROJECTS SCREEN (VN Style) */
+  .home-header {
+    padding: 16px 16px 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg);
+  }
+  .home-title { font-size: 24px; font-weight: 800; letter-spacing: -0.3px; }
+  .home-badge {
+    font-size: 11px; font-weight: 700; color: var(--yellow);
+    background: rgba(255,230,0,0.12); border: 1px solid rgba(255,230,0,0.35);
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .search-wrap { padding: 0 16px 12px; }
+  .search-input {
+    width: 100%; background: var(--card); border: 1px solid var(--border);
+    color: var(--text); border-radius: 12px; padding: 10px 14px; font-size: 14px; outline: none;
+  }
+  .home-body { flex: 1; overflow-y: auto; padding: 0 16px 96px; }
+  .section-lbl { font-size: 13px; color: var(--muted); font-weight: 700; margin: 12px 0 8px; display:flex; justify-content:space-between; }
+  .proj-list { display: flex; flex-direction: column; gap: 10px; }
+  .proj-card {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px; cursor: pointer;
+  }
+  .proj-thumb {
+    width: 72px; height: 52px; border-radius: 9px; background: #1E2330;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: var(--yellow); flex-shrink: 0;
+    border: 1px solid #2F3647;
+  }
+  .proj-info { flex: 1; min-width: 0; }
+  .proj-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .proj-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .proj-del {
+    background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 8px;
+  }
+  .fab-add {
+    position: fixed; right: 20px; bottom: 24px;
+    width: 60px; height: 60px; border-radius: 50%;
+    background: var(--blue); color: #fff; border: none;
+    font-size: 32px; font-weight: 400; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(10,132,255,0.45); cursor: pointer; z-index: 20;
+  }
+
+  /* EDITOR SCREEN */
+  .top-bar {
+    height: 48px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg); border-bottom: 1px solid #181B22; flex-shrink: 0;
+  }
+  .top-btn {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 6px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .export-btn {
+    background: var(--blue); color: #fff; border: none; border-radius: 9px;
+    padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+
+  /* PREVIEW STAGE */
+  .stage-wrap {
+    flex: 0 0 38vh; min-height: 210px; max-height: 43vh;
+    background: #000; position: relative; display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .stage-box {
+    position: relative; background: #000; overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.08);
+    touch-action: none;
+  }
+  #previewVideo {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; pointer-events: none; background: #000;
+  }
+  #overlayCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .snap-line-x, .snap-line-y {
+    position: absolute; pointer-events: none; display: none; z-index: 8;
+  }
+  .snap-line-x { top: 0; bottom: 0; left: 50%; width: 1.5px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .snap-line-y { left: 0; right: 0; top: 50%; height: 1.5px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .snap-pill {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,229,255,0.2); border: 1px solid var(--cyan); color: var(--cyan);
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    display: none; z-index: 9; pointer-events: none;
+  }
+
+  /* VN Selection Box */
+  #selBox {
+    position: absolute; display: none; border: 1.8px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.65); z-index: 12; touch-action: none;
+  }
+  .sel-corner {
+    position: absolute; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; border: 2px solid #0A84FF;
+    transform: translate(-50%, -50%); touch-action: none;
+  }
+  .sel-corner.tl { left: 0; top: 0; }
+  .sel-corner.tr { left: 100%; top: 0; }
+  .sel-corner.bl { left: 0; top: 100%; }
+  .sel-corner.br { left: 100%; top: 100%; }
+  .sel-side {
+    position: absolute; width: 8px; height: 26px; border-radius: 4px;
+    background: #fff; border: 1.5px solid #0A84FF;
+    top: 50%; transform: translate(-50%, -50%); touch-action: none;
+  }
+  .sel-side.ml { left: 0; }
+  .sel-side.mr { left: 100%; }
+  .sel-rot {
+    position: absolute; left: 50%; top: calc(100% + 18px); transform: translate(-50%, -50%);
+    width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #111;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,0.5); touch-action: none;
+  }
+
+  /* PLAYBACK BAR */
+  .play-bar {
+    height: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg); border-top: 1px solid #181B22; border-bottom: 1px solid #181B22; flex-shrink: 0;
+  }
+  .time-lbl { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
+  .time-lbl span { color: var(--muted); }
+  .play-center { display: flex; align-items: center; gap: 14px; }
+  .icon-btn {
+    background: transparent; border: none; color: var(--text); font-size: 18px;
+    width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .play-btn { background: #fff; color: #000; font-size: 16px; width: 34px; height: 34px; }
+  .zoom-btns { display: flex; align-items: center; gap: 4px; }
+  .mini-btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    width: 28px; height: 28px; border-radius: 7px; font-size: 14px; font-weight: 700;
+  }
+
+  /* MULTI-TRACK TIMELINE */
+  .tl-area {
+    flex: 1; position: relative; overflow: hidden; display: flex; background: #0D0F14;
+  }
+  .tl-left {
+    width: 48px; flex-shrink: 0; background: #0F1118; border-right: 1px solid #1F2330;
+    display: flex; flex-direction: column; padding-top: 24px; gap: 6px; align-items: center; z-index: 6;
+  }
+  .track-add {
+    width: 34px; height: 32px; border-radius: 8px; background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .track-add.srt-btn { color: var(--yellow); border-color: rgba(255,230,0,0.35); }
+  .tl-scroll {
+    flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; touch-action: pan-x;
+  }
+  .tl-inner { position: relative; height: 100%; min-width: 100%; }
+  .tl-ruler {
+    height: 22px; position: relative; border-bottom: 1px solid #1C202B;
+  }
+  .tick {
+    position: absolute; top: 4px; font-size: 10px; color: var(--muted);
+    font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none;
+  }
+  .tl-track {
+    height: 32px; margin-top: 6px; position: relative; background: rgba(255,255,255,0.02);
+  }
+  .tl-track.video-track { height: 42px; margin-top: 8px; }
+  .tl-placeholder {
+    position: absolute; left: 50%; transform: translateX(12px); top: 8px;
+    font-size: 11px; color: #545B6E; pointer-events: none; white-space: nowrap;
+  }
+  .tl-clip {
+    position: absolute; top: 2px; bottom: 2px; border-radius: 7px;
+    padding: 0 7px; font-size: 11px; font-weight: 700; display: flex; align-items: center;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
+    border: 1.5px solid transparent;
+  }
+  .tl-clip.video { background: linear-gradient(180deg,#252D3F,#1A202D); border-color: #3E4C68; color: #fff; }
+  .tl-clip.srt { background: var(--orange); color: #fff; }
+  .tl-clip.text { background: #0E8A7D; color: #fff; }
+  .tl-clip.visual { background: #5B3FD9; color: #fff; }
+  .tl-clip.music { background: #1E5BB8; color: #fff; }
+  .tl-clip.selected { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); z-index: 4; }
+  .playhead {
+    position: absolute; top: 0; bottom: 0; left: calc(48px + (100% - 48px) / 2);
+    width: 2px; background: #fff; pointer-events: none; z-index: 10;
+  }
+  .playhead::before {
+    content: ""; position: absolute; top: 0; left: -5px; width: 12px; height: 12px;
+    border-radius: 50%; background: #fff;
+  }
+
+  /* FLOATING VN CONTEXT BAR (Yellow for Video, Teal for Text/Overlay) */
+  #ctxBar {
+    position: absolute; left: 54px; right: 10px; top: 6px; z-index: 15;
+    display: none; border-radius: 12px; padding: 6px 8px;
+    justify-content: space-around; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+  }
+  #ctxBar.yellow { background: #FFD60A; color: #111; }
+  #ctxBar.teal { background: #0E7C74; color: #fff; }
+  .ctx-btn {
+    background: transparent; border: none; color: inherit;
+    font-size: 11px; font-weight: 800; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+  }
+
+  /* BOTTOM TOOLBAR */
+  .bottom-bar {
+    height: 60px; background: #0D0F14; border-top: 1px solid #1E222D;
+    display: flex; align-items: center; overflow-x: auto; padding: 0 6px; gap: 4px; flex-shrink: 0;
+  }
+  .tool-item {
+    min-width: 60px; height: 48px; background: transparent; border: none; color: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 10px; font-weight: 600; border-radius: 10px; cursor: pointer; flex-shrink: 0;
+  }
+  .tool-item.active { background: rgba(10,132,255,0.2); color: #5AC8FA; }
+  .tool-ico { font-size: 16px; line-height: 1; }
+
+  /* DRAWER / SHEET */
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; max-height: 64vh;
+    background: var(--panel); border-top: 1px solid var(--border);
+    border-radius: 18px 18px 0 0; z-index: 40; display: none; flex-direction: column;
+    box-shadow: 0 -10px 30px rgba(0,0,0,0.7);
+  }
+  .sheet.open { display: flex; }
+  .sheet-head {
+    padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .sheet-title { font-size: 15px; font-weight: 800; }
+  .done-btn {
+    background: var(--blue); color: #fff; border: none; border-radius: 9px;
+    padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .sheet-body { overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field label b { color: var(--text); }
+  input[type=range] { width: 100%; accent-color: var(--blue); }
+  textarea, .txt-in {
+    width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 9px 11px; font-size: 14px; outline: none; font-family: inherit;
+  }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pill {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .pill.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .swatch {
+    width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer;
+  }
+  .swatch.active { border-color: #fff; transform: scale(1.12); }
+  .chk-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--yellow); }
+
+  /* EXPORT LOADING MODAL */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(6,8,12,0.92); z-index: 60;
+    display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
+  }
+  .modal-bg.open { display: flex; }
+  .aks-ring {
+    width: 116px; height: 116px; border-radius: 50%;
+    border: 6px solid #1E2738; border-top-color: var(--blue); border-right-color: var(--yellow);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    animation: spinRing 1.2s linear infinite; margin-bottom: 18px;
+  }
+  .aks-ring-inner { animation: spinRingRev 1.2s linear infinite; }
+  @keyframes spinRing { to { transform: rotate(360deg); } }
+  @keyframes spinRingRev { to { transform: rotate(-360deg); } }
+  .aks-logo-txt { font-size: 22px; font-weight: 900; color: #fff; letter-spacing: 1px; }
+  .aks-pct-txt { font-size: 17px; font-weight: 800; color: var(--yellow); }
+  .toast {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,24,33,0.95); border: 1px solid var(--border); color: #fff;
+    padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    z-index: 80; display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- ================= HOME PROJECTS SCREEN ================= -->
+<div id="homeScreen" class="screen active">
+  <div class="home-header">
+    <div>
+      <div class="home-title">Projects</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App • Hardware GPU</div>
+    </div>
+    <div class="home-badge">VN + CapCut Studio</div>
+  </div>
+  <div class="search-wrap">
+    <input id="projSearch" class="search-input" placeholder="Search projects..." oninput="renderProjects()" />
+  </div>
+  <div class="home-body">
+    <div class="section-lbl"><span>ALL PROJECTS</span><span id="projCount">0</span></div>
+    <div id="projList" class="proj-list"></div>
+  </div>
+  <button class="fab-add" onclick="createNewProjectFlow()" title="New Project">+</button>
+</div>
+
+<!-- ================= EDITOR SCREEN ================= -->
+<div id="editorScreen" class="screen">
+  <div class="top-bar">
+    <button class="top-btn" onclick="saveAndExitHome()">‹ Save</button>
+    <button class="top-btn" id="ratioBtn" onclick="openSheet('ratioSheet')">▭ Original ▾</button>
+    <button class="export-btn" onclick="openExportSheet()">↑ Export</button>
+  </div>
+
+  <!-- PREVIEW STAGE -->
+  <div class="stage-wrap" id="stageWrap">
+    <div class="stage-box" id="stageBox">
+      <video id="previewVideo" playsinline webkit-playsinline preload="metadata"></video>
+      <canvas id="overlayCanvas"></canvas>
+      <div class="snap-line-x" id="snapX"></div>
+      <div class="snap-line-y" id="snapY"></div>
+      <div class="snap-pill" id="snapPill">Center X (အလယ်တည့်တည့်)</div>
+      <div id="selBox">
+        <div class="sel-corner tl" data-handle="tl"></div>
+        <div class="sel-corner tr" data-handle="tr"></div>
+        <div class="sel-corner bl" data-handle="bl"></div>
+        <div class="sel-corner br" data-handle="br"></div>
+        <div class="sel-side ml" data-handle="ml"></div>
+        <div class="sel-side mr" data-handle="mr"></div>
+        <div class="sel-rot" data-handle="rot">↻</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYBACK BAR -->
+  <div class="play-bar">
+    <div class="time-lbl"><b id="curTimeLbl">00:00.0</b> <span id="durTimeLbl">/ 00:00.0</span></div>
+    <div class="play-center">
+      <button class="icon-btn" onclick="seekRelative(-5)">⏮</button>
+      <button class="icon-btn play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="icon-btn" onclick="seekRelative(5)">⏭</button>
+    </div>
+    <div class="zoom-btns">
+      <button class="mini-btn" onclick="zoomTimeline(0.75)">−</button>
+      <button class="mini-btn" onclick="zoomTimeline(1.35)">+</button>
+    </div>
+  </div>
+
+  <!-- MULTI-TRACK TIMELINE -->
+  <div class="tl-area" id="tlArea">
+    <div id="ctxBar"></div>
+    <div class="tl-left">
+      <button class="track-add" onclick="pickAudioTrack()" title="Add Music">♫+</button>
+      <button class="track-add" onclick="addCustomText()" title="Add Text">T+</button>
+      <button class="track-add srt-btn" onclick="document.getElementById('srtFileIn').click()" title="Import SRT">SRT</button>
+      <button class="track-add" onclick="openSheet('visualSheet')" title="Logo / Blur">🖼+</button>
+      <button class="track-add" onclick="pickVideoForCurrentProject()" title="Video">🎞+</button>
+    </div>
+    <div class="tl-scroll" id="tlScroll">
+      <div class="tl-inner" id="tlInner">
+        <div class="tl-ruler" id="tlRuler"></div>
+        <div class="tl-track" id="trackMusic"><div class="tl-placeholder">Tap ♫+ to add music</div></div>
+        <div class="tl-track" id="trackText"><div class="tl-placeholder">Tap T+ to add text</div></div>
+        <div class="tl-track" id="trackSrt"><div class="tl-placeholder">Tap SRT to import subtitles</div></div>
+        <div class="tl-track" id="trackVisual"><div class="tl-placeholder">Tap 🖼+ to add Logo / Blur</div></div>
+        <div class="tl-track video-track" id="trackVideo"></div>
+      </div>
+    </div>
+    <div class="playhead"></div>
+  </div>
+
+  <!-- BOTTOM TOOLBAR -->
+  <div class="bottom-bar">
+    <button class="tool-item" onclick="openTextStudio()"><span class="tool-ico">𝐓</span><span>စာတန်း/SRT</span></button>
+    <button class="tool-item" onclick="splitSelectedAtPlayhead()"><span class="tool-ico">✂</span><span>Split</span></button>
+    <button class="tool-item" onclick="deleteSelected()"><span class="tool-ico">🗑</span><span>Delete</span></button>
+    <button class="tool-item" id="mirrorToolBtn" onclick="toggleMirror()"><span class="tool-ico">⇄</span><span>Mirror</span></button>
+    <button class="tool-item" onclick="openSheet('ratioSheet')"><span class="tool-ico">▭</span><span>Ratio</span></button>
+    <button class="tool-item" onclick="openSheet('visualSheet')"><span class="tool-ico">🖼</span><span>Logo/Blur</span></button>
+    <button class="tool-item" onclick="openSheet('speedSheet')"><span class="tool-ico">⚡</span><span>Speed</span></button>
+    <button class="tool-item" onclick="openSheet('filterSheet')"><span class="tool-ico">☀</span><span>Filter</span></button>
+    <button class="tool-item" onclick="openSheet('audioSheet')"><span class="tool-ico">🔊</span><span>Audio</span></button>
+  </div>
+</div>
+
+<!-- HIDDEN FILE INPUTS -->
+<input type="file" id="videoFileFallback" accept="video/*" style="display:none" />
+<input type="file" id="audioFileFallback" accept="audio/*" style="display:none" />
+<input type="file" id="srtFileIn" accept=".srt,text/plain" style="display:none" />
+<input type="file" id="fontFileIn" accept=".ttf,.otf" style="display:none" />
+<input type="file" id="logoFileIn" accept="image/*" style="display:none" />
+<audio id="bgmAudio" style="display:none"></audio>
+
+<!-- ================= CAPCUT SUBTITLE / TEXT STUDIO SHEET ================= -->
+<div id="textSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">CapCut Text & Subtitle Studio</div>
+    <button class="done-btn" onclick="closeSheets()">Done</button>
+  </div>
+  <div class="sheet-body">
+    <div class="row">
+      <button class="pill" onclick="document.getElementById('srtFileIn').click()">📄 Import .SRT</button>
+      <button class="pill" onclick="addCustomText()">➕ စာသားအသစ်</button>
+      <button class="pill" style="border-color:var(--cyan);color:var(--cyan)" onclick="centerSelectedX()">⌖ Center X</button>
+    </div>
+
+    <textarea id="txtContent" rows="2" placeholder="စာတန်း ရိုက်ထည့်ပါ..." oninput="updateSelectedTextProp('text', this.value)"></textarea>
+
+    <div class="row">
+      <label class="chk-lbl"><input type="checkbox" id="chkFixedBottom" onchange="updateSelectedTextProp('fixedBottom', this.checked)" /> Fixed Bottom (အောက်ကြောင်းပုံသေ)</label>
+      <label class="chk-lbl" style="color:#5AC8FA"><input type="checkbox" id="chkMax2" onchange="updateSelectedTextProp('max2Lines', this.checked)" /> Max 2 Lines</label>
+    </div>
+
+    <div class="row">
+      <div class="pill-row">
+        <button class="pill" id="fontSys" onclick="updateSelectedTextProp('font','system')">Phone Original</button>
+        <button class="pill" id="fontSerif" onclick="updateSelectedTextProp('font','serif')">Noto/Serif</button>
+        <button class="pill" id="fontCustom" onclick="document.getElementById('fontFileIn').click()">+ Import .TTF</button>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label><span>Font Size</span><b id="valSize">24px</b></label>
+        <input type="range" id="rngSize" min="6" max="64" step="1" oninput="updateSelectedTextProp('size', +this.value)" />
+      </div>
+      <div class="field">
+        <label><span>Bold / Weight</span><b id="valWeight">800</b></label>
+        <input type="range" id="rngWeight" min="400" max="900" step="100" oninput="updateSelectedTextProp('weight', +this.value)" />
+      </div>
+      <div class="field">
+        <label><span>Black Stroke (0–40px)</span><b id="valStroke">12px</b></label>
+        <input type="range" id="rngStroke" min="0" max="40" step="1" oninput="updateSelectedTextProp('stroke', +this.value)" />
+      </div>
+      <div class="field">
+        <label><span>Line Spacing</span><b id="valLh">1.38</b></label>
+        <input type="range" id="rngLh" min="1.10" max="2.40" step="0.05" oninput="updateSelectedTextProp('lh', +this.value)" />
+      </div>
+      <div class="field">
+        <label><span>Letter Space (စာလုံးချဲ)</span><b id="valLs">0px</b></label>
+        <input type="range" id="rngLs" min="0" max="12" step="0.5" oninput="updateSelectedTextProp('ls', +this.value)" />
+      </div>
+      <div class="field">
+        <label><span>Box Width (အကျယ်)</span><b id="valW">88%</b></label>
+        <input type="range" id="rngW" min="20" max="98" step="1" oninput="updateSelectedTextProp('w', +this.value)" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="swatch" style="background:#FFE600" onclick="updateSelectedTextProp('color','#FFE600')"></div>
+        <div class="swatch" style="background:#FFFFFF" onclick="updateSelectedTextProp('color','#FFFFFF')"></div>
+        <div class="swatch" style="background:#00E5FF" onclick="updateSelectedTextProp('color','#00E5FF')"></div>
+        <div class="swatch" style="background:#FF375F" onclick="updateSelectedTextProp('color','#FF375F')"></div>
+        <div class="swatch" style="background:#32D74B" onclick="updateSelectedTextProp('color','#32D74B')"></div>
+        <button class="pill" id="btnBgToggle" onclick="toggleTextBg()">BG Box</button>
+      </div>
+      <button class="pill" style="background:rgba(255,230,0,0.16);border-color:var(--yellow);color:var(--yellow)" onclick="applyStyleToAllSrt()">SRT အားလုံးပြောင်းမည်</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= LOGO & BLUR SHEET ================= -->
+<div id="visualSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Logo & Blur Box Overlay</div>
+    <button class="done-btn" onclick="closeSheets()">Done</button>
+  </div>
+  <div class="sheet-body">
+    <div class="row">
+      <button class="pill" onclick="addBlurBox()">🌫 + Add Blur Box (စာတန်းဖုံးရန်)</button>
+      <button class="pill" onclick="document.getElementById('logoFileIn').click()">🖼 + Upload PNG Logo</button>
+      <button class="pill" onclick="addDefaultAksLogo()">⭐ AKS Badge</button>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label><span>Opacity</span><b id="valVisOp">92%</b></label>
+        <input type="range" id="rngVisOp" min="15" max="100" value="92" oninput="updateSelectedVisualProp('opacity', this.value/100)" />
+      </div>
+      <div class="field">
+        <label><span>Width</span><b id="valVisW">30%</b></label>
+        <input type="range" id="rngVisW" min="6" max="100" value="30" oninput="updateSelectedVisualProp('w', +this.value)" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= RATIO SHEET ================= -->
+<div id="ratioSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Aspect Ratio (အချိုးရွေးရန်)</div>
+    <button class="done-btn" onclick="closeSheets()">Done</button>
+  </div>
+  <div class="sheet-body">
+    <div class="pill-row">
+      <button class="pill" onclick="setRatio('Original')">Original</button>
+      <button class="pill" onclick="setRatio('9:16')">9:16 TikTok</button>
+      <button class="pill" onclick="setRatio('16:9')">16:9 YouTube</button>
+      <button class="pill" onclick="setRatio('1:1')">1:1 Square</button>
+      <button class="pill" onclick="setRatio('4:5')">4:5 IG</button>
+      <button class="pill" onclick="setRatio('3:4')">3:4 Portrait</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SPEED SHEET ================= -->
+<div id="speedSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Video Speed</div>
+    <button class="done-btn" onclick="closeSheets()">Done</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label><span>Speed</span><b id="valSpeed">1.00x</b></label>
+      <input type="range" id="rngSpeed" min="0.25" max="4.0" step="0.05" value="1.0" oninput="setSpeed(+this.value)" />
+    </div>
+    <div class="pill-row">
+      <button class="pill" onclick="setSpeed(0.5)">0.5x</button>
+      <button class="pill" onclick="setSpeed(1.0)">1.0x</button>
+      <button class="pill" onclick="setSpeed(1.25)">1.25x</button>
+      <button class="pill" onclick="setSpeed(1.5)">1.5x</button>
+      <button class="pill" onclick="setSpeed(2.0)">2.0x</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= FILTER SHEET ================= -->
+<div id="filterSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Color Filter</div>
+    <button class="done-btn" onclick="closeSheets()">Done</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label><span>Brightness</span><b id="valBri">100%</b></label>
+      <input type="range" id="rngBri" min="50" max="150" value="100" oninput="setFilter('brightness', +this.value)" />
+    </div>
+    <div class="field">
+      <label><span>Contrast</span><b id="valCon">100%</b></label>
+      <input type="range" id="rngCon" min="50" max="150" value="100" oninput="setFilter('contrast', +this.value)" />
+    </div>
+    <div class="field">
+      <label><span>Saturation</span><b id="valSat">100%</b></label>
+      <input type="range" id="rngSat" min="0" max="200" value="100" oninput="setFilter('saturate', +this.value)" />
+    </div>
+    <button class="pill" onclick="resetFilters()">Reset Filter</button>
+  </div>
+</div>
+
+<!-- ================= AUDIO SHEET ================= -->
+<div id="audioSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Audio & Background Music</div>
+    <button class="done-btn" onclick="closeSheets()">Done</button>
+  </div>
+  <div class="sheet-body">
+    <div class="row">
+      <label class="chk-lbl" style="color:#fff"><input type="checkbox" id="chkMuteOrig" onchange="state.muteOriginal=this.checked; videoEl.muted=this.checked;" /> Mute Original Audio</label>
+      <button class="pill" onclick="pickAudioTrack()">♫ + Add Music</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= EXPORT SETTINGS SHEET ================= -->
+<div id="exportSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Export Settings (Hardware GPU)</div>
+    <button class="done-btn" onclick="closeSheets()">Close</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label><span>Resolution</span><b id="expResLbl">Original</b></label>
+      <div class="pill-row" id="resPills">
+        <button class="pill active" onclick="setExpRes('Original', this)">Original</button>
+        <button class="pill" onclick="setExpRes('480', this)">480P</button>
+        <button class="pill" onclick="setExpRes('720', this)">720P</button>
+        <button class="pill" onclick="setExpRes('1080', this)">1080P</button>
+        <button class="pill" onclick="setExpRes('1440', this)">2K</button>
+        <button class="pill" onclick="setExpRes('2160', this)">4K</button>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label><span>FPS</span><b id="expFpsLbl">30 fps</b></label>
+        <input type="range" id="expFps" min="24" max="60" step="6" value="30" oninput="updateExportEstimate()" />
+      </div>
+      <div class="field">
+        <label><span>Bitrate</span><b id="expBitLbl">8 Mbps</b></label>
+        <input type="range" id="expBit" min="2" max="50" step="1" value="8" oninput="updateExportEstimate()" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label><span>Export Range</span><b id="expRangeLbl">Full Video</b></label>
+      <div class="pill-row">
+        <button class="pill active" id="rngFullBtn" onclick="setExpRange('full')">Full Video</button>
+        <button class="pill" id="rng10sBtn" onclick="setExpRange('10s')">10s Quick Test</button>
+      </div>
+    </div>
+
+    <div class="row" style="background:var(--card);padding:12px;border-radius:12px;border:1px solid var(--border)">
+      <div>
+        <div style="font-size:11px;color:var(--muted)">ခန့်မှန်း File Size</div>
+        <div id="estMbLbl" style="font-size:20px;font-weight:900;color:var(--yellow)">0.0 MB</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:11px;color:var(--muted)">Background Mode</div>
+        <div style="font-size:12px;font-weight:700;color:#32D74B">✓ Noti Bar % Active</div>
+      </div>
+    </div>
+
+    <button class="export-btn" style="width:100%;padding:14px;font-size:15px;border-radius:12px" onclick="startHardwareExport()">
+      🚀 Export Video to Gallery
+    </button>
+  </div>
+</div>
+
+<!-- ================= AKS WAITING LOADING MODAL ================= -->
+<div id="exportModal" class="modal-bg">
+  <div class="aks-ring" id="aksRing">
+    <div class="aks-ring-inner">
+      <div class="aks-logo-txt">AKS</div>
+      <div class="aks-pct-txt" id="expPctTxt">0%</div>
+    </div>
+  </div>
+  <div id="expStatusTitle" style="font-size:18px;font-weight:800;margin-bottom:6px;">Hardware GPU Exporting...</div>
+  <div id="expStatusSub" style="font-size:13px;color:var(--muted);margin-bottom:22px;max-width:300px;">
+    App မှထွက်ထားလည်း Background မှာ ဆက်ထုတ်နေပြီး Notification Bar မှာ % ပြပေးပါမယ်။
+  </div>
+  <div style="display:flex;gap:10px;width:100%;max-width:310px;" id="expRunningBtns">
+    <button class="pill" style="flex:1;padding:12px" onclick="minimizeDuringExport()">⬇ Background ထားမည်</button>
+    <button class="pill" style="flex:1;padding:12px;border-color:var(--danger);color:var(--danger)" onclick="cancelHardwareExport()">✕ Cancel</button>
+  </div>
+  <div style="display:none;width:100%;max-width:310px;" id="expDoneBtns">
+    <button class="export-btn" style="width:100%;padding:13px;font-size:15px" onclick="closeExportModal()">✓ Back to Editor</button>
+  </div>
+</div>
+
+<script>
+const isNative = () => typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.isNativeApp();
+
+const videoEl = document.getElementById('previewVideo');
+const bgmEl = document.getElementById('bgmAudio');
+const stageBox = document.getElementById('stageBox');
+const stageWrap = document.getElementById('stageWrap');
+const overlayCanvas = document.getElementById('overlayCanvas');
+const ctx = overlayCanvas.getContext('2d');
+const selBox = document.getElementById('selBox');
+const tlScroll = document.getElementById('tlScroll');
+const tlInner = document.getElementById('tlInner');
+
+let projects = JSON.parse(localStorage.getItem('aks_video_projects_v2') || '[]');
+let currentProjId = null;
+
+const state = {
+  videoName: '',
+  videoUri: '',
+  streamUrl: '',
+  bgmUri: '',
+  bgmName: '',
+  customFontPath: '',
+  customFontLoadedName: '',
+  duration: 0,
+  srcW: 1280,
+  srcH: 720,
+  ratio: 'Original',
+  mirror: false,
+  speed: 1.0,
+  muteOriginal: false,
+  filters: { brightness: 100, contrast: 100, saturate: 100 },
+  pxPerSec: 36,
+  clips: [],
+  texts: [],
+  visuals: [],
+  selected: null, // { type: 'video'|'srt'|'text'|'visual', id: '...' }
+  expRes: 'Original',
+  expRange: 'full',
+  isExporting: false
+};
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.style.display = 'none', 2400);
+}
+
+function fmtTime(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = (sec % 60).toFixed(1).padStart(4, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${s}` : `${String(m).padStart(2,'0')}:${s}`;
+}
+
+/* ================= HOME PROJECTS ================= */
+function renderProjects() {
+  const q = (document.getElementById('projSearch').value || '').toLowerCase();
+  const list = document.getElementById('projList');
+  const filtered = projects.filter(p => (p.name || '').toLowerCase().includes(q));
+  document.getElementById('projCount').textContent = filtered.length;
+  if (!filtered.length) {
+    list.innerHTML = `<div style="text-align:center;color:var(--muted);padding:48px 16px;font-size:13px;">
+      Project မရှိသေးပါ။ အောက်ညာဘက် <b>+</b> ခလုတ်ကိုနှိပ်ပြီး ဖုန်းထဲက ဗီဒီယိုထည့်ပါ။
+    </div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(p => `
+    <div class="proj-card" onclick="openProject('${p.id}')">
+      <div class="proj-thumb">AKS<br>${p.ratio || 'Orig'}</div>
+      <div class="proj-info">
+        <div class="proj-name">${escapeHtml(p.name || 'Untitled Project')}</div>
+        <div class="proj-meta">${fmtTime(p.duration || 0)} • ${p.texts?.length || 0} Subs • ${p.date || ''}</div>
+      </div>
+      <button class="proj-del" onclick="event.stopPropagation();deleteProject('${p.id}')">🗑</button>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function createNewProjectFlow() {
+  currentProjId = 'p_' + Date.now();
+  resetEditorState();
+  pickVideoForCurrentProject(true);
+}
+
+function resetEditorState() {
+  state.videoName = ''; state.videoUri = ''; state.streamUrl = '';
+  state.bgmUri = ''; state.bgmName = '';
+  state.duration = 0; state.ratio = 'Original'; state.mirror = false;
+  state.speed = 1.0; state.muteOriginal = false;
+  state.filters = { brightness: 100, contrast: 100, saturate: 100 };
+  state.clips = []; state.texts = []; state.visuals = []; state.selected = null;
+  document.getElementById('ratioBtn').textContent = '▭ Original ▾';
+  document.getElementById('mirrorToolBtn').classList.remove('active');
+}
+
+function openProject(id) {
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+  currentProjId = p.id;
+  Object.assign(state, {
+    videoName: p.name || '',
+    videoUri: p.videoUri || '',
+    streamUrl: p.streamUrl || '',
+    bgmUri: p.bgmUri || '',
+    bgmName: p.bgmName || '',
+    duration: p.duration || 0,
+    ratio: p.ratio || 'Original',
+    mirror: !!p.mirror,
+    speed: p.speed || 1.0,
+    muteOriginal: !!p.muteOriginal,
+    filters: p.filters || { brightness: 100, contrast: 100, saturate: 100 },
+    clips: p.clips || [],
+    texts: p.texts || [],
+    visuals: p.visuals || [],
+    selected: null
+  });
+  showScreen('editorScreen');
+  if (state.streamUrl) {
+    loadVideoStream(state.streamUrl);
+  } else {
+    toast('ဗီဒီယိုဖိုင် ပြန်ရွေးပေးပါ');
+    pickVideoForCurrentProject(false);
+  }
+}
+
+function deleteProject(id) {
+  projects = projects.filter(p => p.id !== id);
+  localStorage.setItem('aks_video_projects_v2', JSON.stringify(projects));
+  renderProjects();
+}
+
+function saveAndExitHome() {
+  videoEl.pause();
+  bgmEl.pause();
+  if (currentProjId && state.videoName) {
+    const rec = {
+      id: currentProjId,
+      name: state.videoName,
+      videoUri: state.videoUri,
+      streamUrl: state.streamUrl,
+      bgmUri: state.bgmUri,
+      bgmName: state.bgmName,
+      duration: state.duration,
+      ratio: state.ratio,
+      mirror: state.mirror,
+      speed: state.speed,
+      muteOriginal: state.muteOriginal,
+      filters: state.filters,
+      clips: state.clips,
+      texts: state.texts,
+      visuals: state.visuals.map(v => ({...v, _img: undefined})),
+      date: new Date().toLocaleDateString()
+    };
+    const idx = projects.findIndex(x => x.id === currentProjId);
+    if (idx >= 0) projects[idx] = rec; else projects.unshift(rec);
+    try { localStorage.setItem('aks_video_projects_v2', JSON.stringify(projects.slice(0, 40))); } catch(_){}
+  }
+  closeSheets();
+  showScreen('homeScreen');
+  renderProjects();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ================= NATIVE MEDIA PICKERS ================= */
+let openEditorOnPick = false;
+function pickVideoForCurrentProject(enterEditor = false) {
+  openEditorOnPick = enterEditor;
+  if (isNative()) {
+    window.AndroidBridge.pickVideo();
+  } else {
+    document.getElementById('videoFileFallback').click();
+  }
+}
+
+window.onNativeVideoPicked = function(jsonStr) {
+  const info = JSON.parse(jsonStr);
+  state.videoName = info.name || 'video.mp4';
+  state.videoUri = info.uri;
+  state.streamUrl = info.streamUrl;
+  if (openEditorOnPick) showScreen('editorScreen');
+  loadVideoStream(info.streamUrl);
+  toast('Video ချက်ချင်းတင်ပြီးပါပြီ: ' + state.videoName);
+};
+
+document.getElementById('videoFileFallback').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  state.videoName = f.name;
+  state.videoUri = url;
+  state.streamUrl = url;
+  if (openEditorOnPick) showScreen('editorScreen');
+  loadVideoStream(url);
+});
+
+function pickAudioTrack() {
+  if (isNative()) {
+    window.AndroidBridge.pickAudio();
+  } else {
+    document.getElementById('audioFileFallback').click();
+  }
+}
+
+window.onNativeAudioPicked = function(jsonStr) {
+  const info = JSON.parse(jsonStr);
+  state.bgmUri = info.uri;
+  state.bgmName = info.name || 'Music';
+  bgmEl.src = info.streamUrl;
+  renderTimeline();
+  toast('Music ထည့်ပြီးပါပြီ: ' + state.bgmName);
+};
+
+document.getElementById('audioFileFallback').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  state.bgmUri = URL.createObjectURL(f);
+  state.bgmName = f.name;
+  bgmEl.src = state.bgmUri;
+  renderTimeline();
+});
+
+function loadVideoStream(url) {
+  videoEl.src = url;
+  videoEl.playbackRate = state.speed;
+  videoEl.muted = state.muteOriginal;
+  videoEl.load();
+}
+
+videoEl.addEventListener('loadedmetadata', () => {
+  state.duration = videoEl.duration || 0;
+  state.srcW = videoEl.videoWidth || 1280;
+  state.srcH = videoEl.videoHeight || 720;
+  if (!state.clips.length && state.duration > 0) {
+    state.clips = [{ id: 'c_' + Date.now(), srcStart: 0, srcEnd: state.duration }];
+  }
+  document.getElementById('durTimeLbl').textContent = '/ ' + fmtTime(state.duration);
+  resizeStage();
+  applyVideoCssTransform();
+  renderTimeline();
+  drawPreviewOverlays();
+});
+
+/* ================= STAGE & WYSIWYG CANVAS ================= */
+function getTargetAspect() {
+  if (state.ratio === 'Original') return (state.srcW || 16) / (state.srcH || 9);
+  const [a, b] = state.ratio.split(':').map(Number);
+  return a / b;
+}
+
+function resizeStage() {
+  const wrapW = stageWrap.clientWidth || window.innerWidth;
+  const wrapH = stageWrap.clientHeight || 260;
+  const ar = getTargetAspect();
+  let w = wrapW, h = w / ar;
+  if (h > wrapH) { h = wrapH; w = h * ar; }
+  stageBox.style.width = Math.round(w) + 'px';
+  stageBox.style.height = Math.round(h) + 'px';
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  overlayCanvas.width = Math.round(w * dpr);
+  overlayCanvas.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+}
+window.addEventListener('resize', resizeStage);
+
+function applyVideoCssTransform() {
+  const flip = state.mirror ? 'scaleX(-1)' : '';
+  videoEl.style.transform = flip;
+  videoEl.style.filter = `brightness(${state.filters.brightness}%) contrast(${state.filters.contrast}%) saturate(${state.filters.saturate}%)`;
+  document.getElementById('mirrorToolBtn').classList.toggle('active', state.mirror);
+}
+
+function setRatio(r) {
+  state.ratio = r;
+  document.getElementById('ratioBtn').textContent = `▭ ${r} ▾`;
+  resizeStage();
+  closeSheets();
+}
+
+function toggleMirror() {
+  state.mirror = !state.mirror;
+  applyVideoCssTransform();
+  toast(state.mirror ? 'Mirror ON (ဘယ်ညာလှန်ပြီး)' : 'Mirror OFF');
+}
+
+function setSpeed(sp) {
+  state.speed = sp;
+  videoEl.playbackRate = sp;
+  document.getElementById('valSpeed').textContent = sp.toFixed(2) + 'x';
+  document.getElementById('rngSpeed').value = sp;
+}
+
+function setFilter(k, v) {
+  state.filters[k] = v;
+  document.getElementById('valBri').textContent = state.filters.brightness + '%';
+  document.getElementById('valCon').textContent = state.filters.contrast + '%';
+  document.getElementById('valSat').textContent = state.filters.saturate + '%';
+  applyVideoCssTransform();
+}
+
+function resetFilters() {
+  state.filters = { brightness: 100, contrast: 100, saturate: 100 };
+  document.getElementById('rngBri').value = 100;
+  document.getElementById('rngCon').value = 100;
+  document.getElementById('rngSat').value = 100;
+  setFilter('brightness', 100);
+}
+
+/* ================= MYANMAR-SAFE TEXT WRAPPING & DRAW ================= */
+function segmentGraphemes(str) {
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    const seg = new Intl.Segmenter('my', { granularity: 'grapheme' });
+    return Array.from(seg.segment(str), s => s.segment);
+  }
+  return Array.from(str);
+}
+
+function wrapTextMyanmarSafe(c, text, maxW, maxLines) {
+  const clean = (text || '').trim();
+  if (!clean) return [];
+  const rawParas = clean.split('\n');
+  const lines = [];
+  for (const para of rawParas) {
+    const p = para.trim();
+    if (!p) continue;
+    if (c.measureText(p).width <= maxW) { lines.push(p); continue; }
+    const words = p.split(/\s+/);
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? cur + ' ' + w : w;
+      if (c.measureText(test).width <= maxW) {
+        cur = test;
+      } else {
+        if (cur) { lines.push(cur); cur = ''; }
+        if (c.measureText(w).width <= maxW) {
+          cur = w;
+        } else {
+          const clusters = segmentGraphemes(w);
+          let part = '';
+          for (const g of clusters) {
+            if (c.measureText(part + g).width <= maxW || !part) part += g;
+            else { lines.push(part); part = g; }
+          }
+          cur = part;
+        }
+      }
+    }
+    if (cur) lines.push(cur);
+  }
+  if (maxLines === 2 && lines.length > 2) {
+    const joined = clean.replace(/\s+/g, ' ');
+    const mid = Math.floor(joined.length / 2);
+    let best = -1, bestDist = 1e9;
+    for (let i = 0; i < joined.length; i++) {
+      if (joined[i] === ' ') {
+        const d = Math.abs(i - mid);
+        if (d < bestDist) { bestDist = d; best = i; }
+      }
+    }
+    if (best > 0) return [joined.slice(0, best).trim(), joined.slice(best + 1).trim()];
+    const cl = segmentGraphemes(joined);
+    const half = Math.max(1, Math.floor(cl.length / 2));
+    return [cl.slice(0, half).join(''), cl.slice(half).join('')];
+  }
+  return lines;
+}
+
+function getFontCss(mode, sizePx, weight) {
+  let fam = '-apple-system, BlinkMacSystemFont, "Noto Sans Myanmar", Roboto, sans-serif';
+  if (mode === 'serif') fam = 'Georgia, "Noto Serif Myanmar", serif';
+  if (mode === 'custom' && state.customFontLoadedName) fam = `"${state.customFontLoadedName}", ${fam}`;
+  return `${weight} ${sizePx}px ${fam}`;
+}
+
+function drawPreviewOverlays() {
+  const W = stageBox.clientWidth;
+  const H = stageBox.clientHeight;
+  if (!W || !H) return;
+  ctx.clearRect(0, 0, W, H);
+  const t = videoEl.currentTime || 0;
+  const refScale = H / 720;
+
+  // 1. Visuals (Blur & Logo)
+  for (const v of state.visuals) {
+    if (t < v.start || t > v.end) continue;
+    const cx = (v.x / 100) * W;
+    const cy = (v.y / 100) * H;
+    const bw = (v.w / 100) * W;
+    const bh = (v.h / 100) * H;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((v.rot || 0) * Math.PI / 180);
+    ctx.globalAlpha = v.opacity ?? 0.92;
+    if (v.kind === 'blur') {
+      ctx.fillStyle = 'rgba(14, 16, 22, 0.88)';
+      roundRect(ctx, -bw/2, -bh/2, bw, bh, 10 * refScale);
+      ctx.fill();
+    } else if (v.kind === 'logo') {
+      if (v._img && v._img.complete) {
+        ctx.drawImage(v._img, -bw/2, -bh/2, bw, bh);
+      } else {
+        ctx.fillStyle = 'rgba(14, 16, 22, 0.85)';
+        roundRect(ctx, -bw/2, -bh/2, bw, bh, 12 * refScale);
+        ctx.fill();
+        ctx.strokeStyle = '#FFE600';
+        ctx.lineWidth = Math.max(1.5, 3 * refScale);
+        ctx.stroke();
+        ctx.fillStyle = '#FFE600';
+        ctx.font = `900 ${Math.max(10, bh * 0.56)}px sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('AKS', 0, 1);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 2. Texts & SRT
+  for (const item of state.texts) {
+    if (t < item.start || t > item.end || !item.text) continue;
+    const cx = (item.x / 100) * W;
+    const cy = (item.y / 100) * H;
+    const maxBoxW = Math.max(40, (item.w / 100) * W);
+    const fontSize = Math.max(6, item.size * refScale);
+    const strokePx = Math.max(0, (item.stroke || 0) * refScale);
+    const lineH = fontSize * (item.lh || 1.38);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((item.rot || 0) * Math.PI / 180);
+    ctx.font = getFontCss(item.font || 'system', fontSize, item.weight || 800);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = ((item.ls || 0) * refScale) + 'px';
+
+    const lines = wrapTextMyanmarSafe(ctx, item.text, maxBoxW, item.max2Lines ? 2 : 0);
+    const totalH = lines.length * lineH;
+    const topY = item.fixedBottom ? -totalH : -totalH / 2;
+
+    if (item.bg && lines.length) {
+      const maxLW = Math.max(...lines.map(l => ctx.measureText(l).width));
+      const px = 14 * refScale, py = 8 * refScale;
+      ctx.fillStyle = 'rgba(0,0,0,0.72)';
+      roundRect(ctx, -maxLW/2 - px, topY - py, maxLW + px*2, totalH + py*2, 8 * refScale);
+      ctx.fill();
+    }
+
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = strokePx * 1.45;
+    ctx.fillStyle = item.color || '#FFE600';
+
+    lines.forEach((line, i) => {
+      const ly = topY + (i + 0.5) * lineH;
+      if (strokePx > 0.3) ctx.strokeText(line, 0, ly);
+      ctx.fillText(line, 0, ly);
+    });
+    ctx.restore();
+  }
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h);
+}
+
+/* ================= VN SELECTION BOX & 60FPS TOUCH DRAG ================= */
+function getSelectedObj() {
+  if (!state.selected) return null;
+  if (state.selected.type === 'srt' || state.selected.type === 'text') {
+    return state.texts.find(x => x.id === state.selected.id) || null;
+  }
+  if (state.selected.type === 'visual') {
+    return state.visuals.find(x => x.id === state.selected.id) || null;
+  }
+  return null;
+}
+
+function updateSelBoxDOM() {
+  const obj = getSelectedObj();
+  const t = videoEl.currentTime || 0;
+  if (!obj || t < obj.start || t > obj.end) {
+    selBox.style.display = 'none';
+    return;
+  }
+  const W = stageBox.clientWidth, H = stageBox.clientHeight;
+  const cx = (obj.x / 100) * W;
+  const cy = (obj.y / 100) * H;
+  let bw = (obj.w / 100) * W;
+  let bh = (obj.h ? (obj.h / 100) * H : Math.max(36, obj.size * (H / 720) * 2.4));
+
+  selBox.style.display = 'block';
+  selBox.style.width = bw + 'px';
+  selBox.style.height = bh + 'px';
+  selBox.style.left = (cx - bw / 2) + 'px';
+  selBox.style.top = (obj.fixedBottom ? (cy - bh) : (cy - bh / 2)) + 'px';
+  selBox.style.transform = `rotate(${obj.rot || 0}deg)`;
+}
+
+let dragState = null;
+stageBox.addEventListener('pointerdown', e => {
+  const handle = e.target.dataset?.handle || null;
+  if (handle && getSelectedObj()) {
+    e.stopPropagation();
+    const obj = getSelectedObj();
+    dragState = {
+      mode: handle, obj,
+      startX: e.clientX, startY: e.clientY,
+      initX: obj.x, initY: obj.y, initW: obj.w, initH: obj.h || 12,
+      initSize: obj.size || 24, initRot: obj.rot || 0
+    };
+    stageBox.setPointerCapture(e.pointerId);
+    return;
+  }
+  // Tap to select active overlay
+  const rect = stageBox.getBoundingClientRect();
+  const px = ((e.clientX - rect.left) / rect.width) * 100;
+  const py = ((e.clientY - rect.top) / rect.height) * 100;
+  const t = videoEl.currentTime || 0;
+
+  let hit = null;
+  for (const item of [...state.texts].reverse()) {
+    if (t >= item.start && t <= item.end && Math.abs(px - item.x) <= item.w/2 + 6 && Math.abs(py - item.y) <= 14) {
+      hit = { type: item.isSrt ? 'srt' : 'text', id: item.id, obj: item }; break;
+    }
+  }
+  if (!hit) {
+    for (const v of [...state.visuals].reverse()) {
+      if (t >= v.start && t <= v.end && Math.abs(px - v.x) <= v.w/2 + 5 && Math.abs(py - v.y) <= v.h/2 + 5) {
+        hit = { type: 'visual', id: v.id, obj: v }; break;
+      }
+    }
+  }
+  if (hit) {
+    selectItem(hit.type, hit.id);
+    dragState = {
+      mode: 'move', obj: hit.obj,
+      startX: e.clientX, startY: e.clientY,
+      initX: hit.obj.x, initY: hit.obj.y
+    };
+    stageBox.setPointerCapture(e.pointerId);
+  } else {
+    state.selected = null;
+    updateSelBoxDOM();
+    renderCtxBar();
+  }
+});
+
+let rafDrag = null;
+stageBox.addEventListener('pointermove', e => {
+  if (!dragState) return;
+  const rect = stageBox.getBoundingClientRect();
+  const dxPct = ((e.clientX - dragState.startX) / rect.width) * 100;
+  const dyPct = ((e.clientY - dragState.startY) / rect.height) * 100;
+  const o = dragState.obj;
+
+  if (dragState.mode === 'move') {
+    let nx = Math.max(4, Math.min(96, dragState.initX + dxPct));
+    let ny = Math.max(6, Math.min(98, dragState.initY + dyPct));
+    const snapX = Math.abs(nx - 50) < 2.2;
+    const snapY = Math.abs(ny - 50) < 2.2;
+    if (snapX) nx = 50;
+    if (snapY) ny = 50;
+    o.x = nx; o.y = ny;
+    document.getElementById('snapX').style.display = snapX ? 'block' : 'none';
+    document.getElementById('snapY').style.display = snapY ? 'block' : 'none';
+    document.getElementById('snapPill').style.display = (snapX || snapY) ? 'block' : 'none';
+  } else if (dragState.mode === 'ml' || dragState.mode === 'mr') {
+    const dir = dragState.mode === 'mr' ? 1 : -1;
+    o.w = Math.max(12, Math.min(98, dragState.initW + dxPct * 2 * dir));
+  } else if (dragState.mode === 'rot') {
+    const cx = rect.left + (o.x / 100) * rect.width;
+    const cy = rect.top + (o.y / 100) * rect.height;
+    o.rot = Math.round(Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI - 90);
+  } else {
+    // 4 Corners => Scale font size (for text) or W+H (for logo/blur)
+    const dir = (dragState.mode === 'tr' || dragState.mode === 'br') ? 1 : -1;
+    if (o.size !== undefined) {
+      o.size = Math.max(6, Math.min(64, Math.round(dragState.initSize + dxPct * 0.55 * dir)));
+    } else {
+      const scale = Math.max(0.25, 1 + (dxPct * dir) / 40);
+      o.w = Math.max(6, Math.min(100, dragState.initW * scale));
+      o.h = Math.max(4, Math.min(100, dragState.initH * scale));
+    }
+  }
+
+  if (!rafDrag) {
+    rafDrag = requestAnimationFrame(() => {
+      rafDrag = null;
+      drawPreviewOverlays();
+      updateSelBoxDOM();
+    });
+  }
+});
+
+stageBox.addEventListener('pointerup', () => {
+  dragState = null;
+  document.getElementById('snapX').style.display = 'none';
+  document.getElementById('snapY').style.display = 'none';
+  document.getElementById('snapPill').style.display = 'none';
+});
+
+/* ================= PLAYBACK & TIMELINE SYNC ================= */
+let isScrollingByVideo = false;
+function togglePlay() {
+  if (state.isExporting) return;
+  if (videoEl.paused) {
+    videoEl.play();
+    if (bgmEl.src) { bgmEl.currentTime = videoEl.currentTime % (bgmEl.duration || 1); bgmEl.play().catch(()=>{}); }
+    document.getElementById('playBtn').textContent = '⏸';
+    requestAnimationFrame(playbackLoop);
+  } else {
+    videoEl.pause();
+    bgmEl.pause();
+    document.getElementById('playBtn').textContent = '▶';
+  }
+}
+
+function playbackLoop() {
+  if (videoEl.paused || state.isExporting) return;
+  const t = videoEl.currentTime;
+  document.getElementById('curTimeLbl').textContent = fmtTime(t);
+  isScrollingByVideo = true;
+  tlScroll.scrollLeft = t * state.pxPerSec;
+  isScrollingByVideo = false;
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  requestAnimationFrame(playbackLoop);
+}
+
+videoEl.addEventListener('ended', () => {
+  document.getElementById('playBtn').textContent = '▶';
+  bgmEl.pause();
+});
+
+function seekRelative(delta) {
+  videoEl.currentTime = Math.max(0, Math.min(state.duration, (videoEl.currentTime || 0) + delta));
+  syncUIFromVideoTime();
+}
+
+function syncUIFromVideoTime() {
+  const t = videoEl.currentTime || 0;
+  document.getElementById('curTimeLbl').textContent = fmtTime(t);
+  isScrollingByVideo = true;
+  tlScroll.scrollLeft = t * state.pxPerSec;
+  isScrollingByVideo = false;
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+}
+
+let scrubRenderRaf = null;
+tlScroll.addEventListener('scroll', () => {
+  if (isScrollingByVideo) return;
+  const t = Math.max(0, Math.min(state.duration, tlScroll.scrollLeft / state.pxPerSec));
+  if (Math.abs((videoEl.currentTime || 0) - t) > 0.03) {
+    videoEl.currentTime = t;
+  }
+  document.getElementById('curTimeLbl').textContent = fmtTime(t);
+  if (!scrubRenderRaf) {
+    scrubRenderRaf = requestAnimationFrame(() => {
+      scrubRenderRaf = null;
+      drawPreviewOverlays();
+      updateSelBoxDOM();
+      renderTimelineVisible();
+    });
+  }
+});
+
+// 2-Finger Pinch-to-Zoom Timeline
+let pinchDist0 = 0, pinchPx0 = 36;
+tlScroll.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    pinchDist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    pinchPx0 = state.pxPerSec;
+  }
+}, { passive: true });
+tlScroll.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && pinchDist0 > 0) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    state.pxPerSec = Math.max(4, Math.min(180, pinchPx0 * (d / pinchDist0)));
+    renderTimeline();
+  }
+}, { passive: true });
+
+function zoomTimeline(factor) {
+  state.pxPerSec = Math.max(4, Math.min(180, state.pxPerSec * factor));
+  renderTimeline();
+  syncUIFromVideoTime();
+}
+
+/* ================= VIRTUALIZED TIMELINE RENDERER ================= */
+function renderTimeline() {
+  const pad = Math.floor(tlScroll.clientWidth / 2);
+  const dur = Math.max(state.duration, 10);
+  const totalW = Math.ceil(dur * state.pxPerSec) + pad * 2;
+  tlInner.style.width = totalW + 'px';
+  renderTimelineVisible();
+}
+
+function renderTimelineVisible() {
+  const pad = Math.floor(tlScroll.clientWidth / 2);
+  const viewL = tlScroll.scrollLeft;
+  const viewR = viewL + tlScroll.clientWidth;
+  const visStart = Math.max(0, (viewL - pad) / state.pxPerSec - 2);
+  const visEnd = Math.min(Math.max(state.duration, 10), (viewR - pad) / state.pxPerSec + 2);
+
+  // Ruler ticks
+  const step = state.pxPerSec < 8 ? 30 : state.pxPerSec < 20 ? 10 : state.pxPerSec < 50 ? 5 : 1;
+  let rHtml = '';
+  for (let s = Math.floor(visStart / step) * step; s <= visEnd; s += step) {
+    if (s < 0) continue;
+    const left = pad + s * state.pxPerSec;
+    rHtml += `<div class="tick" style="left:${left}px">${fmtTime(s).slice(0, -2)}</div>`;
+  }
+  document.getElementById('tlRuler').innerHTML = rHtml;
+
+  // Music Track
+  document.getElementById('trackMusic').innerHTML = state.bgmName
+    ? `<div class="tl-clip music" style="left:${pad}px;width:${Math.max(60, state.duration*state.pxPerSec)}px">♫ ${escapeHtml(state.bgmName)}</div>`
+    : `<div class="tl-placeholder">Tap ♫+ to add music</div>`;
+
+  // Custom Text Track
+  const customTexts = state.texts.filter(x => !x.isSrt && x.end >= visStart && x.start <= visEnd);
+  document.getElementById('trackText').innerHTML = state.texts.some(x => !x.isSrt)
+    ? customTexts.map(x => {
+        const sel = state.selected?.id === x.id ? 'selected' : '';
+        return `<div class="tl-clip text ${sel}" style="left:${pad + x.start*state.pxPerSec}px;width:${Math.max(24,(x.end-x.start)*state.pxPerSec)}px" onclick="selectItem('text','${x.id}')">${escapeHtml(x.text)}</div>`;
+      }).join('')
+    : `<div class="tl-placeholder">Tap T+ to add text</div>`;
+
+  // SRT Track (Virtualized for 2-hour / 2000+ subs!)
+  const srtItems = state.texts.filter(x => x.isSrt && x.end >= visStart && x.start <= visEnd);
+  document.getElementById('trackSrt').innerHTML = state.texts.some(x => x.isSrt)
+    ? srtItems.map(x => {
+        const sel = state.selected?.id === x.id ? 'selected' : '';
+        return `<div class="tl-clip srt ${sel}" style="left:${pad + x.start*state.pxPerSec}px;width:${Math.max(18,(x.end-x.start)*state.pxPerSec)}px" onclick="selectItem('srt','${x.id}')">${escapeHtml(x.text)}</div>`;
+      }).join('')
+    : `<div class="tl-placeholder">Tap SRT to import subtitles</div>`;
+
+  // Logo / Blur Track
+  const visItems = state.visuals.filter(x => x.end >= visStart && x.start <= visEnd);
+  document.getElementById('trackVisual').innerHTML = state.visuals.length
+    ? visItems.map(x => {
+        const sel = state.selected?.id === x.id ? 'selected' : '';
+        const lbl = x.kind === 'blur' ? '🌫 Blur Box' : '🖼 Logo';
+        return `<div class="tl-clip visual ${sel}" style="left:${pad + x.start*state.pxPerSec}px;width:${Math.max(26,(x.end-x.start)*state.pxPerSec)}px" onclick="selectItem('visual','${x.id}')">${lbl}</div>`;
+      }).join('')
+    : `<div class="tl-placeholder">Tap 🖼+ to add Logo / Blur</div>`;
+
+  // Video Clips Track
+  let curT = 0;
+  document.getElementById('trackVideo').innerHTML = state.clips.map((c, idx) => {
+    const dur = Math.max(0.1, c.srcEnd - c.srcStart);
+    const left = pad + curT * state.pxPerSec;
+    const width = Math.max(28, dur * state.pxPerSec);
+    curT += dur;
+    const sel = state.selected?.id === c.id ? 'selected' : '';
+    return `<div class="tl-clip video ${sel}" style="left:${left}px;width:${width}px" onclick="selectItem('video','${c.id}')">Clip ${idx+1} (${fmtTime(dur)})</div>`;
+  }).join('');
+}
+
+function selectItem(type, id) {
+  state.selected = { type, id };
+  renderTimelineVisible();
+  updateSelBoxDOM();
+  renderCtxBar();
+}
+
+function renderCtxBar() {
+  const bar = document.getElementById('ctxBar');
+  if (!state.selected) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  if (state.selected.type === 'video') {
+    bar.className = 'yellow';
+    bar.innerHTML = `
+      <button class="ctx-btn" onclick="splitSelectedAtPlayhead()">✂<span>Split</span></button>
+      <button class="ctx-btn" onclick="toggleMirror()">⇄<span>Mirror</span></button>
+      <button class="ctx-btn" onclick="openSheet('speedSheet')">⚡<span>Speed</span></button>
+      <button class="ctx-btn" onclick="deleteSelected()">🗑<span>Delete</span></button>
+    `;
+  } else {
+    bar.className = 'teal';
+    bar.innerHTML = `
+      <button class="ctx-btn" onclick="extendSelected('start')">⇤<span>To Start</span></button>
+      <button class="ctx-btn" onclick="extendSelected('end')">⇥<span>To End</span></button>
+      <button class="ctx-btn" onclick="splitSelectedAtPlayhead()">✂<span>Split</span></button>
+      <button class="ctx-btn" onclick="state.selected.type==='visual'?openSheet('visualSheet'):openTextStudio()">✎<span>Edit</span></button>
+      <button class="ctx-btn" onclick="deleteSelected()">🗑<span>Delete</span></button>
+    `;
+  }
+}
+
+function extendSelected(edge) {
+  const obj = getSelectedObj();
+  if (!obj) return;
+  if (edge === 'start') obj.start = 0;
+  if (edge === 'end') obj.end = Math.max(state.duration, obj.start + 1);
+  renderTimelineVisible();
+  drawPreviewOverlays();
+  toast(edge === 'start' ? 'Timeline အစထိ ဆွဲပြီးပါပြီ' : 'Timeline အဆုံးထိ ဆွဲပြီးပါပြီ');
+}
+
+function splitSelectedAtPlayhead() {
+  const t = videoEl.currentTime || 0;
+  if (!state.selected) {
+    // Default split video clip at playhead
+    const idx = findClipAtTime(t);
+    if (idx < 0) return toast('Split ဖြတ်ရန် Clip ရွေးပါ');
+    state.selected = { type: 'video', id: state.clips[idx].id };
+  }
+  if (state.selected.type === 'video') {
+    let acc = 0;
+    const idx = state.clips.findIndex(c => {
+      const d = c.srcEnd - c.srcStart;
+      if (t > acc + 0.15 && t < acc + d - 0.15) return true;
+      acc += d; return false;
+    });
+    if (idx < 0) return toast('Playhead ကို Clip အလယ်မှာထားပြီး Split နှိပ်ပါ');
+    const c = state.clips[idx];
+    const cutSrc = c.srcStart + (t - acc);
+    const leftC = { id: 'c_' + Date.now() + 'a', srcStart: c.srcStart, srcEnd: cutSrc };
+    const rightC = { id: 'c_' + Date.now() + 'b', srcStart: cutSrc, srcEnd: c.srcEnd };
+    state.clips.splice(idx, 1, leftC, rightC);
+    selectItem('video', rightC.id);
+    toast('Video ၂ ပိုင်းဖြတ်ပြီးပါပြီ');
+  } else {
+    const arr = state.selected.type === 'visual' ? state.visuals : state.texts;
+    const idx = arr.findIndex(x => x.id === state.selected.id);
+    if (idx < 0) return;
+    const o = arr[idx];
+    if (t <= o.start + 0.1 || t >= o.end - 0.1) return toast('Playhead ကို အလယ်မှာထားပြီး Split နှိပ်ပါ');
+    const copy = { ...o, id: o.id + '_2', start: t };
+    o.end = t;
+    arr.splice(idx + 1, 0, copy);
+    selectItem(state.selected.type, copy.id);
+    toast('၂ ပိုင်းဖြတ်ပြီးပါပြီ');
+  }
+  renderTimelineVisible();
+}
+
+function findClipAtTime(t) {
+  let acc = 0;
+  for (let i = 0; i < state.clips.length; i++) {
+    const d = state.clips[i].srcEnd - state.clips[i].srcStart;
+    if (t >= acc && t <= acc + d) return i;
+    acc += d;
+  }
+  return -1;
+}
+
+function deleteSelected() {
+  if (!state.selected) return toast('ဖျက်မည့်အရာကို အရင်ထောက်ပါ');
+  if (state.selected.type === 'video') {
+    if (state.clips.length <= 1) return toast('နောက်ဆုံး Video Clip ကို ဖျက်၍မရပါ');
+    state.clips = state.clips.filter(c => c.id !== state.selected.id);
+  } else if (state.selected.type === 'visual') {
+    state.visuals = state.visuals.filter(v => v.id !== state.selected.id);
+  } else {
+    state.texts = state.texts.filter(x => x.id !== state.selected.id);
+  }
+  state.selected = null;
+  renderTimelineVisible();
+  renderCtxBar();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  toast('ဖျက်ပြီးပါပြီ');
+}
+
+/* ================= TEXT, SRT, FONT, LOGO, BLUR ================= */
+function addCustomText() {
+  const t = videoEl.currentTime || 0;
+  const item = {
+    id: 'txt_' + Date.now(), isSrt: false,
+    text: 'AKS Video Studio',
+    start: t, end: Math.min(state.duration || 60, t + 5),
+    x: 50, y: 50, w: 82, size: 30, weight: 800, stroke: 14,
+    lh: 1.35, ls: 0, color: '#FFE600', bg: false,
+    fixedBottom: false, max2Lines: false, font: 'system', rot: 0
+  };
+  state.texts.push(item);
+  selectItem('text', item.id);
+  openTextStudio();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+}
+
+function openTextStudio() {
+  let obj = getSelectedObj();
+  if (!obj || obj.text === undefined) {
+    const t = videoEl.currentTime || 0;
+    obj = state.texts.find(x => t >= x.start && t <= x.end) || state.texts[0];
+    if (!obj) { addCustomText(); return; }
+    selectItem(obj.isSrt ? 'srt' : 'text', obj.id);
+  }
+  syncTextStudioUI(obj);
+  openSheet('textSheet');
+}
+
+function syncTextStudioUI(o) {
+  document.getElementById('txtContent').value = o.text || '';
+  document.getElementById('chkFixedBottom').checked = !!o.fixedBottom;
+  document.getElementById('chkMax2').checked = !!o.max2Lines;
+  document.getElementById('rngSize').value = o.size; document.getElementById('valSize').textContent = o.size + 'px';
+  document.getElementById('rngWeight').value = o.weight; document.getElementById('valWeight').textContent = o.weight;
+  document.getElementById('rngStroke').value = o.stroke; document.getElementById('valStroke').textContent = o.stroke + 'px';
+  document.getElementById('rngLh').value = o.lh; document.getElementById('valLh').textContent = Number(o.lh).toFixed(2);
+  document.getElementById('rngLs').value = o.ls; document.getElementById('valLs').textContent = o.ls + 'px';
+  document.getElementById('rngW').value = o.w; document.getElementById('valW').textContent = Math.round(o.w) + '%';
+  document.getElementById('fontSys').classList.toggle('active', o.font === 'system');
+  document.getElementById('fontSerif').classList.toggle('active', o.font === 'serif');
+  document.getElementById('fontCustom').classList.toggle('active', o.font === 'custom');
+  document.getElementById('btnBgToggle').classList.toggle('active', !!o.bg);
+}
+
+function updateSelectedTextProp(key, val) {
+  const o = getSelectedObj();
+  if (!o || o.text === undefined) return;
+  o[key] = val;
+  syncTextStudioUI(o);
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+}
+
+function toggleTextBg() {
+  const o = getSelectedObj();
+  if (!o || o.text === undefined) return;
+  updateSelectedTextProp('bg', !o.bg);
+}
+
+function centerSelectedX() {
+  const o = getSelectedObj();
+  if (!o) return;
+  o.x = 50;
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  toast('အလယ်တည့်တည့် (50%) ချိန်ပြီးပါပြီ');
+}
+
+function applyStyleToAllSrt() {
+  const o = getSelectedObj();
+  if (!o || o.text === undefined) return;
+  let cnt = 0;
+  for (const s of state.texts) {
+    if (!s.isSrt) continue;
+    Object.assign(s, {
+      x: o.x, y: o.y, w: o.w, size: o.size, weight: o.weight, stroke: o.stroke,
+      lh: o.lh, ls: o.ls, color: o.color, bg: o.bg,
+      fixedBottom: o.fixedBottom, max2Lines: o.max2Lines, font: o.font, rot: o.rot
+    });
+    cnt++;
+  }
+  drawPreviewOverlays();
+  toast(`SRT စာတန်း ${cnt} ခုလုံး ပုံစံတူပြောင်းပြီးပါပြီ`);
+}
+
+// Parse SRT Import
+document.getElementById('srtFileIn').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const parsed = parseSrt(reader.result || '');
+    if (!parsed.length) return toast('SRT ဖိုင်ထဲ စာတန်းမတွေ့ပါ');
+    state.texts = state.texts.filter(x => !x.isSrt);
+    parsed.forEach((p, i) => {
+      state.texts.push({
+        id: 'srt_' + i + '_' + Date.now(), isSrt: true,
+        text: p.text, start: p.start, end: p.end,
+        x: 50, y: 92, w: 88, size: 22, weight: 800, stroke: 14,
+        lh: 1.38, ls: 0, color: '#FFE600', bg: false,
+        fixedBottom: true, max2Lines: true, font: 'system', rot: 0
+      });
+    });
+    renderTimelineVisible();
+    drawPreviewOverlays();
+    toast(`SRT စာတန်း ${parsed.length} ကြောင်း ထည့်ပြီးပါပြီ`);
+  };
+  reader.readAsText(f, 'UTF-8');
+  e.target.value = '';
+});
+
+function parseSrt(raw) {
+  const blocks = raw.replace(/\r/g, '').trim().split(/\n\n+/);
+  const out = [];
+  const toSec = ts => {
+    const m = ts.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+    return m ? (+m[1])*3600 + (+m[2])*60 + (+m[3]) + (+m[4])/1000 : 0;
+  };
+  for (const b of blocks) {
+    const lines = b.split('\n');
+    const tIdx = lines.findIndex(l => l.includes('-->'));
+    if (tIdx < 0) continue;
+    const [a, c] = lines[tIdx].split('-->');
+    const text = lines.slice(tIdx + 1).join('\n').replace(/<[^>]+>/g, '').trim();
+    if (text) out.push({ start: toSec(a), end: toSec(c), text });
+  }
+  return out;
+}
+
+// Custom TTF/OTF Font Import (saved natively for Media3 Export!)
+document.getElementById('fontFileIn').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const dataUrl = reader.result;
+    const fontName = 'AKSCustomFont_' + Date.now();
+    try {
+      const face = new FontFace(fontName, `url(${dataUrl})`);
+      await face.load();
+      document.fonts.add(face);
+      state.customFontLoadedName = fontName;
+      if (isNative()) {
+        state.customFontPath = window.AndroidBridge.saveCustomFont(f.name, dataUrl);
+      }
+      updateSelectedTextProp('font', 'custom');
+      toast('Font ထည့်ပြီးပါပြီ: ' + f.name);
+    } catch (err) {
+      toast('Font load မရပါ');
+    }
+  };
+  reader.readAsDataURL(f);
+  e.target.value = '';
+});
+
+// Logo & Blur Box
+function addBlurBox() {
+  const item = {
+    id: 'blur_' + Date.now(), kind: 'blur',
+    start: 0, end: Math.max(state.duration, 10),
+    x: 50, y: 89, w: 72, h: 12, opacity: 0.92, rot: 0, blurPx: 14, srcBase64: ''
+  };
+  state.visuals.push(item);
+  selectItem('visual', item.id);
+  drawPreviewOverlays();
+  toast('Blur Box ထည့်ပြီးပါပြီ (လက်နဲ့ဆွဲချိန်ပါ)');
+}
+
+function addDefaultAksLogo() {
+  const item = {
+    id: 'logo_' + Date.now(), kind: 'logo',
+    start: 0, end: Math.max(state.duration, 10),
+    x: 85, y: 12, w: 16, h: 9, opacity: 0.94, rot: 0, srcBase64: ''
+  };
+  state.visuals.push(item);
+  selectItem('visual', item.id);
+  drawPreviewOverlays();
+  toast('AKS Logo ထည့်ပြီးပါပြီ');
+}
+
+document.getElementById('logoFileIn').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const ar = img.width / img.height;
+      const wPct = 18;
+      const hPct = wPct * (stageBox.clientWidth / stageBox.clientHeight) / ar;
+      const item = {
+        id: 'logo_' + Date.now(), kind: 'logo',
+        start: 0, end: Math.max(state.duration, 10),
+        x: 84, y: 12, w: wPct, h: Math.min(40, Math.max(6, hPct)),
+        opacity: 0.95, rot: 0, srcBase64: reader.result, _img: img
+      };
+      state.visuals.push(item);
+      selectItem('visual', item.id);
+      drawPreviewOverlays();
+      toast('PNG Logo ထည့်ပြီးပါပြီ');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(f);
+  e.target.value = '';
+});
+
+function updateSelectedVisualProp(key, val) {
+  const o = getSelectedObj();
+  if (!o || o.kind === undefined) return;
+  o[key] = val;
+  document.getElementById('valVisOp').textContent = Math.round((o.opacity||0.9)*100) + '%';
+  document.getElementById('valVisW').textContent = Math.round(o.w) + '%';
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+}
+
+/* ================= SHEETS ================= */
+function openSheet(id) {
+  closeSheets();
+  document.getElementById(id).classList.add('open');
+}
+function closeSheets() {
+  document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
+}
+
+/* ================= EXPORT SETTINGS & NATIVE HARDWARE EXPORT ================= */
+function openExportSheet() {
+  if (!state.videoUri) return toast('ဗီဒီယို အရင်ထည့်ပါ');
+  updateExportEstimate();
+  openSheet('exportSheet');
+}
+
+function setExpRes(res, btn) {
+  state.expRes = res;
+  document.getElementById('expResLbl').textContent = res === 'Original' ? 'Original' : res + 'P';
+  document.querySelectorAll('#resPills .pill').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  updateExportEstimate();
+}
+
+function setExpRange(mode) {
+  state.expRange = mode;
+  document.getElementById('rngFullBtn').classList.toggle('active', mode === 'full');
+  document.getElementById('rng10sBtn').classList.toggle('active', mode === '10s');
+  document.getElementById('expRangeLbl').textContent = mode === 'full' ? 'Full Video' : '10s Quick Test';
+  updateExportEstimate();
+}
+
+function getExportDimensions() {
+  const ar = getTargetAspect();
+  let h = state.expRes === 'Original' ? (state.srcH || 720) : Number(state.expRes);
+  let w = Math.round(h * ar);
+  if (w % 2 !== 0) w++;
+  if (h % 2 !== 0) h++;
+  return { outW: w, outH: h };
+}
+
+function getEffectiveDuration() {
+  const raw = state.clips.reduce((acc, c) => acc + Math.max(0, c.srcEnd - c.srcStart), 0) || state.duration;
+  const ranged = state.expRange === '10s' ? Math.min(10, raw) : raw;
+  return ranged / (state.speed || 1);
+}
+
+function updateExportEstimate() {
+  const fps = +document.getElementById('expFps').value;
+  const bit = +document.getElementById('expBit').value;
+  document.getElementById('expFpsLbl').textContent = fps + ' fps';
+  document.getElementById('expBitLbl').textContent = bit + ' Mbps';
+  const dur = getEffectiveDuration();
+  const estMb = ((bit * 1_000_000 + 192_000) * dur) / (8 * 1024 * 1024);
+  document.getElementById('estMbLbl').textContent = estMb.toFixed(1) + ' MB';
+}
+
+function startHardwareExport() {
+  if (!state.videoUri) return toast('ဗီဒီယို မရှိသေးပါ');
+
+  // 1. IMMEDIATELY PAUSE & SILENCE BACKGROUND PREVIEW VIDEO (No auto-play!)
+  videoEl.pause();
+  bgmEl.pause();
+  document.getElementById('playBtn').textContent = '▶';
+  closeSheets();
+
+  const { outW, outH } = getExportDimensions();
+  const fps = +document.getElementById('expFps').value;
+  const bitrateMbps = +document.getElementById('expBit').value;
+  const curT = videoEl.currentTime || 0;
+  const rangeStart = state.expRange === '10s' ? curT : 0;
+  const rangeEnd = state.expRange === '10s' ? Math.min(state.duration, curT + 10) : state.duration;
+
+  const jobConfig = {
+    videoUri: state.videoUri,
+    bgmUri: state.bgmUri || '',
+    outW, outH, fps, bitrateMbps,
+    mirror: state.mirror,
+    speed: state.speed,
+    muteOriginal: state.muteOriginal,
+    brightness: state.filters.brightness,
+    contrast: state.filters.contrast,
+    saturate: state.filters.saturate,
+    rangeStart, rangeEnd,
+    customFontPath: state.customFontPath || '',
+    clips: state.clips,
+    texts: state.texts,
+    visuals: state.visuals.map(v => ({
+      id: v.id, kind: v.kind, start: v.start, end: v.end,
+      x: v.x, y: v.y, w: v.w, h: v.h, opacity: v.opacity, rot: v.rot,
+      blurPx: v.blurPx || 14, srcBase64: v.srcBase64 || ''
+    }))
+  };
+
+  state.isExporting = true;
+  document.getElementById('expPctTxt').textContent = '0%';
+  document.getElementById('expStatusTitle').textContent = 'Hardware GPU Exporting...';
+  document.getElementById('expStatusSub').textContent = 'App မှထွက်ထားလည်း Background မှာ ဆက်ထုတ်နေပြီး Notification Bar မှာ % ပြပေးပါမယ်။';
+  document.getElementById('expRunningBtns').style.display = 'flex';
+  document.getElementById('expDoneBtns').style.display = 'none';
+  document.getElementById('aksRing').style.animationPlayState = 'running';
+  document.getElementById('exportModal').classList.add('open');
+
+  if (isNative()) {
+    window.AndroidBridge.startNativeExport(JSON.stringify(jobConfig));
+  } else {
+    toast('APK ထဲမှာ Install တင်ပြီးသုံးမှ Hardware GPU Background Export အလုပ်လုပ်ပါမယ်');
+  }
+}
+
+window.onNativeExportEvent = function(jsonStr) {
+  const ev = JSON.parse(jsonStr);
+  document.getElementById('expPctTxt').textContent = (ev.pct || 0) + '%';
+  document.getElementById('expStatusSub').textContent = ev.status || '';
+
+  if (ev.done) {
+    state.isExporting = false;
+    document.getElementById('aksRing').style.animationPlayState = 'paused';
+    document.getElementById('expRunningBtns').style.display = 'none';
+    document.getElementById('expDoneBtns').style.display = 'block';
+    if (ev.error) {
+      document.getElementById('expStatusTitle').textContent = ev.error === 'CANCELLED' ? 'Export ပယ်ဖျက်ပြီး' : 'Export Error';
+    } else {
+      document.getElementById('expStatusTitle').textContent = '✅ Export Complete (' + (ev.sizeMb || '') + ')';
+      document.getElementById('expStatusSub').textContent = 'ဖုန်း Gallery ထဲတန်းသိမ်းပြီးပါပြီ:\n' + (ev.savedPath || 'Movies/AKS_Videos');
+    }
+  }
+};
+
+function minimizeDuringExport() {
+  if (isNative()) window.AndroidBridge.minimizeApp();
+}
+
+function cancelHardwareExport() {
+  if (isNative()) window.AndroidBridge.cancelNativeExport();
+  else closeExportModal();
+}
+
+function closeExportModal() {
+  document.getElementById('exportModal').classList.remove('open');
+}
+
+window.onAndroidBack = function() {
+  if (document.querySelector('.sheet.open')) { closeSheets(); return; }
+  if (document.getElementById('editorScreen').classList.contains('active')) {
+    saveAndExitHome();
+    return;
+  }
+  if (isNative()) window.AndroidBridge.minimizeApp();
+};
+
+renderProjects();
+</script>
+</body>
+</html>
