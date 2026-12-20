@@ -13,7 +13,8 @@
     --text: #F4F6FA;
     --muted: #8E95A8;
     --blue: #0A84FF;
-    --yellow: #FFE600;
+    --yellow: #FFFF00;
+    --gold: #FFE600;
     --teal: #117A74;
     --cyan: #00E5FF;
     --orange: #D96B16;
@@ -39,7 +40,7 @@
   .home-title { font-size: 24px; font-weight: 800; letter-spacing: -0.3px; }
   .home-badge {
     font-size: 11px; font-weight: 700; color: var(--yellow);
-    background: rgba(255,230,0,0.12); border: 1px solid rgba(255,230,0,0.35);
+    background: rgba(255,255,0,0.12); border: 1px solid rgba(255,255,0,0.35);
     padding: 4px 10px; border-radius: 999px;
   }
   .search-wrap { padding: 0 16px 12px; }
@@ -59,14 +60,12 @@
     width: 72px; height: 52px; border-radius: 9px; background: #1E2330;
     display: flex; align-items: center; justify-content: center;
     font-size: 11px; font-weight: 800; color: var(--yellow); flex-shrink: 0;
-    border: 1px solid #2F3647;
+    border: 1px solid #2F3647; text-align: center;
   }
   .proj-info { flex: 1; min-width: 0; }
   .proj-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .proj-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
-  .proj-del {
-    background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 8px;
-  }
+  .proj-del { background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 8px; }
   .fab-add {
     position: fixed; right: 20px; bottom: 24px;
     width: 60px; height: 60px; border-radius: 50%;
@@ -97,9 +96,12 @@
     overflow: hidden;
   }
   .stage-box {
-    position: relative; background: #000; overflow: hidden;
+    position: relative; background: #000; overflow: visible;
     box-shadow: 0 0 0 1px rgba(255,255,255,0.08);
     touch-action: none;
+  }
+  .stage-clip {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none;
   }
   #previewVideo {
     position: absolute; inset: 0; width: 100%; height: 100%;
@@ -109,9 +111,43 @@
     position: absolute; inset: 0; width: 100%; height: 100%;
     pointer-events: none;
   }
-  .snap-line-x, .snap-line-y {
-    position: absolute; pointer-events: none; display: none; z-index: 8;
+  .fs-enter-btn {
+    position: absolute; right: 10px; bottom: 8px; z-index: 16;
+    width: 34px; height: 34px; border-radius: 9px;
+    background: rgba(14,17,24,0.72); border: 1px solid rgba(255,255,255,0.22);
+    color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
+
+  /* FULLSCREEN MODE */
+  body.fs-mode .top-bar,
+  body.fs-mode .play-bar,
+  body.fs-mode .tl-area,
+  body.fs-mode .bottom-bar,
+  body.fs-mode .fs-enter-btn,
+  body.fs-mode #selBox { display: none !important; }
+  body.fs-mode .stage-wrap {
+    flex: 1 1 100% !important; min-height: 100% !important; max-height: 100% !important;
+    width: 100% !important; height: 100% !important;
+  }
+  #fsHud {
+    position: fixed; inset: 0; z-index: 50; display: none; pointer-events: none;
+    flex-direction: column; justify-content: space-between;
+  }
+  body.fs-mode #fsHud.show { display: flex; }
+  .fs-top {
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    background: linear-gradient(180deg, rgba(0,0,0,0.78), transparent); pointer-events: auto;
+  }
+  .fs-bottom {
+    padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 10px;
+    background: linear-gradient(0deg, rgba(0,0,0,0.85), transparent); pointer-events: auto;
+  }
+  .fs-btn {
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; border-radius: 10px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+
+  .snap-line-x, .snap-line-y { position: absolute; pointer-events: none; display: none; z-index: 8; }
   .snap-line-x { top: 0; bottom: 0; left: 50%; width: 1.5px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
   .snap-line-y { left: 0; right: 0; top: 50%; height: 1.5px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
   .snap-pill {
@@ -121,13 +157,14 @@
     display: none; z-index: 9; pointer-events: none;
   }
 
-  /* VN Selection Box */
+  /* TIGHT VN Selection Box */
   #selBox {
-    position: absolute; display: none; border: 1.8px solid #fff;
+    position: absolute; display: none; border: 1.6px solid #fff;
     box-shadow: 0 0 0 1px rgba(0,0,0,0.65); z-index: 12; touch-action: none;
+    transform-origin: center center;
   }
   .sel-corner {
-    position: absolute; width: 16px; height: 16px; border-radius: 50%;
+    position: absolute; width: 14px; height: 14px; border-radius: 50%;
     background: #fff; border: 2px solid #0A84FF;
     transform: translate(-50%, -50%); touch-action: none;
   }
@@ -136,64 +173,67 @@
   .sel-corner.bl { left: 0; top: 100%; }
   .sel-corner.br { left: 100%; top: 100%; }
   .sel-side {
-    position: absolute; width: 8px; height: 26px; border-radius: 4px;
+    position: absolute; width: 7px; height: 20px; border-radius: 4px;
     background: #fff; border: 1.5px solid #0A84FF;
     top: 50%; transform: translate(-50%, -50%); touch-action: none;
   }
   .sel-side.ml { left: 0; }
   .sel-side.mr { left: 100%; }
   .sel-rot {
-    position: absolute; left: 50%; top: calc(100% + 18px); transform: translate(-50%, -50%);
-    width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #111;
+    position: absolute; left: 50%; top: calc(100% + 16px); transform: translate(-50%, -50%);
+    width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #111;
     display: flex; align-items: center; justify-content: center;
-    font-size: 14px; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,0.5); touch-action: none;
+    font-size: 13px; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,0.5); touch-action: none;
   }
+  .sel-rot.top-pos { top: -18px; }
 
-  /* PLAYBACK BAR */
+  /* PLAYBACK BAR WITH UNDO / REDO */
   .play-bar {
-    height: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+    height: 44px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between;
     background: var(--bg); border-top: 1px solid #181B22; border-bottom: 1px solid #181B22; flex-shrink: 0;
+    gap: 4px;
   }
-  .time-lbl { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
-  .time-lbl span { color: var(--muted); }
-  .play-center { display: flex; align-items: center; gap: 14px; }
+  .time-lbl { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text); font-weight: 700; white-space: nowrap; }
+  .time-lbl span { color: var(--muted); font-weight: 500; }
+  .play-center { display: flex; align-items: center; gap: 6px; }
   .icon-btn {
-    background: transparent; border: none; color: var(--text); font-size: 18px;
-    width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    background: transparent; border: none; color: var(--text); font-size: 16px;
+    width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
-  .play-btn { background: #fff; color: #000; font-size: 16px; width: 34px; height: 34px; }
-  .zoom-btns { display: flex; align-items: center; gap: 4px; }
+  .play-btn { background: #fff; color: #000; font-size: 14px; width: 32px; height: 32px; }
+  .right-ctrl { display: flex; align-items: center; gap: 4px; }
   .mini-btn {
     background: var(--card); border: 1px solid var(--border); color: var(--text);
     width: 28px; height: 28px; border-radius: 7px; font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
+  .mini-btn:disabled { opacity: 0.32; }
 
-  /* MULTI-TRACK TIMELINE */
+  /* ZERO-LAG VIRTUAL VIEWPORT TIMELINE */
   .tl-area {
     flex: 1; position: relative; overflow: hidden; display: flex; background: #0D0F14;
   }
   .tl-left {
-    width: 48px; flex-shrink: 0; background: #0F1118; border-right: 1px solid #1F2330;
+    width: 46px; flex-shrink: 0; background: #0F1118; border-right: 1px solid #1F2330;
     display: flex; flex-direction: column; padding-top: 24px; gap: 6px; align-items: center; z-index: 6;
   }
   .track-add {
     width: 34px; height: 32px; border-radius: 8px; background: var(--card); border: 1px solid var(--border);
     color: var(--text); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
-  .track-add.srt-btn { color: var(--yellow); border-color: rgba(255,230,0,0.35); }
-  .tl-scroll {
-    flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; touch-action: pan-x;
+  .track-add.srt-btn { color: var(--yellow); border-color: rgba(255,255,0,0.35); }
+  .tl-viewport {
+    flex: 1; position: relative; overflow: hidden; touch-action: none;
   }
-  .tl-inner { position: relative; height: 100%; min-width: 100%; }
   .tl-ruler {
-    height: 22px; position: relative; border-bottom: 1px solid #1C202B;
+    height: 22px; position: relative; border-bottom: 1px solid #1C202B; overflow: hidden;
   }
   .tick {
     position: absolute; top: 4px; font-size: 10px; color: var(--muted);
-    font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none;
+    font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
   }
   .tl-track {
-    height: 32px; margin-top: 6px; position: relative; background: rgba(255,255,255,0.02);
+    height: 32px; margin-top: 6px; position: relative; background: rgba(255,255,255,0.02); overflow: hidden;
   }
   .tl-track.video-track { height: 42px; margin-top: 8px; }
   .tl-placeholder {
@@ -213,7 +253,7 @@
   .tl-clip.music { background: #1E5BB8; color: #fff; }
   .tl-clip.selected { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); z-index: 4; }
   .playhead {
-    position: absolute; top: 0; bottom: 0; left: calc(48px + (100% - 48px) / 2);
+    position: absolute; top: 0; bottom: 0; left: calc(46px + (100% - 46px) / 2);
     width: 2px; background: #fff; pointer-events: none; z-index: 10;
   }
   .playhead::before {
@@ -221,9 +261,9 @@
     border-radius: 50%; background: #fff;
   }
 
-  /* FLOATING VN CONTEXT BAR (Yellow for Video, Teal for Text/Overlay) */
+  /* FLOATING VN CONTEXT BAR */
   #ctxBar {
-    position: absolute; left: 54px; right: 10px; top: 6px; z-index: 15;
+    position: absolute; left: 52px; right: 10px; top: 6px; z-index: 15;
     display: none; border-radius: 12px; padding: 6px 8px;
     justify-content: space-around; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,0.55);
   }
@@ -307,7 +347,7 @@
     position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
     background: rgba(20,24,33,0.95); border: 1px solid var(--border); color: #fff;
     padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
-    z-index: 80; display: none;
+    z-index: 80; display: none; white-space: nowrap;
   }
 </style>
 </head>
@@ -320,7 +360,7 @@
   <div class="home-header">
     <div>
       <div class="home-title">Projects</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App • Hardware GPU</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">AKS Video Editing App v2.0 • Hardware GPU</div>
     </div>
     <div class="home-badge">VN + CapCut Studio</div>
   </div>
@@ -343,10 +383,12 @@
   </div>
 
   <!-- PREVIEW STAGE -->
-  <div class="stage-wrap" id="stageWrap">
+  <div class="stage-wrap" id="stageWrap" onclick="handleStageWrapClick()">
     <div class="stage-box" id="stageBox">
-      <video id="previewVideo" playsinline webkit-playsinline preload="metadata"></video>
-      <canvas id="overlayCanvas"></canvas>
+      <div class="stage-clip">
+        <video id="previewVideo" playsinline webkit-playsinline preload="metadata"></video>
+        <canvas id="overlayCanvas"></canvas>
+      </div>
       <div class="snap-line-x" id="snapX"></div>
       <div class="snap-line-y" id="snapY"></div>
       <div class="snap-pill" id="snapPill">Center X (အလယ်တည့်တည့်)</div>
@@ -357,12 +399,32 @@
         <div class="sel-corner br" data-handle="br"></div>
         <div class="sel-side ml" data-handle="ml"></div>
         <div class="sel-side mr" data-handle="mr"></div>
-        <div class="sel-rot" data-handle="rot">↻</div>
+        <div class="sel-rot" id="selRotBtn" data-handle="rot">↻</div>
+      </div>
+    </div>
+    <button class="fs-enter-btn" onclick="event.stopPropagation();enterFullscreen()" title="Full Screen">⛶</button>
+  </div>
+
+  <!-- FULLSCREEN HUD OVERLAY -->
+  <div id="fsHud">
+    <div class="fs-top">
+      <button class="fs-btn" onclick="exitFullscreen()">✕ Exit Fullscreen</button>
+      <button class="fs-btn" onclick="toggleFsLandscape()">🔄 Rotate</button>
+    </div>
+    <div class="fs-bottom">
+      <input type="range" id="fsSeek" min="0" max="100" step="0.1" value="0" oninput="onFsSeekInput(+this.value)" />
+      <div class="row">
+        <div class="time-lbl"><b id="fsCurTime">00:00.0</b> <span id="fsDurTime">/ 00:00.0</span></div>
+        <div class="play-center">
+          <button class="fs-btn" onclick="seekRelative(-10)">-10s</button>
+          <button class="fs-btn" id="fsPlayBtn" onclick="togglePlay()">▶ Play</button>
+          <button class="fs-btn" onclick="seekRelative(10)">+10s</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- PLAYBACK BAR -->
+  <!-- PLAYBACK BAR WITH UNDO / REDO -->
   <div class="play-bar">
     <div class="time-lbl"><b id="curTimeLbl">00:00.0</b> <span id="durTimeLbl">/ 00:00.0</span></div>
     <div class="play-center">
@@ -370,13 +432,15 @@
       <button class="icon-btn play-btn" id="playBtn" onclick="togglePlay()">▶</button>
       <button class="icon-btn" onclick="seekRelative(5)">⏭</button>
     </div>
-    <div class="zoom-btns">
-      <button class="mini-btn" onclick="zoomTimeline(0.75)">−</button>
-      <button class="mini-btn" onclick="zoomTimeline(1.35)">+</button>
+    <div class="right-ctrl">
+      <button class="mini-btn" id="undoBtn" onclick="undo()" title="Undo (နောက်ပြန်)" disabled>↶</button>
+      <button class="mini-btn" id="redoBtn" onclick="redo()" title="Redo (ရှေ့ပြန်)" disabled>↷</button>
+      <button class="mini-btn" onclick="zoomTimeline(0.7)" title="Zoom Out">−</button>
+      <button class="mini-btn" onclick="zoomTimeline(1.4)" title="Zoom In">+</button>
     </div>
   </div>
 
-  <!-- MULTI-TRACK TIMELINE -->
+  <!-- ZERO-LAG VIRTUAL VIEWPORT TIMELINE -->
   <div class="tl-area" id="tlArea">
     <div id="ctxBar"></div>
     <div class="tl-left">
@@ -386,15 +450,13 @@
       <button class="track-add" onclick="openSheet('visualSheet')" title="Logo / Blur">🖼+</button>
       <button class="track-add" onclick="pickVideoForCurrentProject()" title="Video">🎞+</button>
     </div>
-    <div class="tl-scroll" id="tlScroll">
-      <div class="tl-inner" id="tlInner">
-        <div class="tl-ruler" id="tlRuler"></div>
-        <div class="tl-track" id="trackMusic"><div class="tl-placeholder">Tap ♫+ to add music</div></div>
-        <div class="tl-track" id="trackText"><div class="tl-placeholder">Tap T+ to add text</div></div>
-        <div class="tl-track" id="trackSrt"><div class="tl-placeholder">Tap SRT to import subtitles</div></div>
-        <div class="tl-track" id="trackVisual"><div class="tl-placeholder">Tap 🖼+ to add Logo / Blur</div></div>
-        <div class="tl-track video-track" id="trackVideo"></div>
-      </div>
+    <div class="tl-viewport" id="tlViewport">
+      <div class="tl-ruler" id="tlRuler"></div>
+      <div class="tl-track" id="trackMusic"></div>
+      <div class="tl-track" id="trackText"></div>
+      <div class="tl-track" id="trackSrt"></div>
+      <div class="tl-track" id="trackVisual"></div>
+      <div class="tl-track video-track" id="trackVideo"></div>
     </div>
     <div class="playhead"></div>
   </div>
@@ -437,14 +499,14 @@
     <textarea id="txtContent" rows="2" placeholder="စာတန်း ရိုက်ထည့်ပါ..." oninput="updateSelectedTextProp('text', this.value)"></textarea>
 
     <div class="row">
-      <label class="chk-lbl"><input type="checkbox" id="chkFixedBottom" onchange="updateSelectedTextProp('fixedBottom', this.checked)" /> Fixed Bottom (အောက်ကြောင်းပုံသေ)</label>
-      <label class="chk-lbl" style="color:#5AC8FA"><input type="checkbox" id="chkMax2" onchange="updateSelectedTextProp('max2Lines', this.checked)" /> Max 2 Lines</label>
+      <label class="chk-lbl"><input type="checkbox" id="chkFixedBottom" onchange="pushHistory();updateSelectedTextProp('fixedBottom', this.checked)" /> Fixed Bottom (အောက်ကြောင်းပုံသေ)</label>
+      <label class="chk-lbl" style="color:#5AC8FA"><input type="checkbox" id="chkMax2" onchange="pushHistory();updateSelectedTextProp('max2Lines', this.checked)" /> Max 2 Lines</label>
     </div>
 
     <div class="row">
       <div class="pill-row">
-        <button class="pill" id="fontSys" onclick="updateSelectedTextProp('font','system')">Phone Original</button>
-        <button class="pill" id="fontSerif" onclick="updateSelectedTextProp('font','serif')">Noto/Serif</button>
+        <button class="pill" id="fontSys" onclick="pushHistory();updateSelectedTextProp('font','system')">Phone Original</button>
+        <button class="pill" id="fontSerif" onclick="pushHistory();updateSelectedTextProp('font','serif')">Noto/Serif</button>
         <button class="pill" id="fontCustom" onclick="document.getElementById('fontFileIn').click()">+ Import .TTF</button>
       </div>
     </div>
@@ -452,40 +514,41 @@
     <div class="grid2">
       <div class="field">
         <label><span>Font Size</span><b id="valSize">24px</b></label>
-        <input type="range" id="rngSize" min="6" max="64" step="1" oninput="updateSelectedTextProp('size', +this.value)" />
+        <input type="range" id="rngSize" min="6" max="64" step="1" onchange="pushHistory()" oninput="updateSelectedTextProp('size', +this.value)" />
       </div>
       <div class="field">
         <label><span>Bold / Weight</span><b id="valWeight">800</b></label>
-        <input type="range" id="rngWeight" min="400" max="900" step="100" oninput="updateSelectedTextProp('weight', +this.value)" />
+        <input type="range" id="rngWeight" min="400" max="900" step="100" onchange="pushHistory()" oninput="updateSelectedTextProp('weight', +this.value)" />
       </div>
       <div class="field">
-        <label><span>Black Stroke (0–40px)</span><b id="valStroke">12px</b></label>
-        <input type="range" id="rngStroke" min="0" max="40" step="1" oninput="updateSelectedTextProp('stroke', +this.value)" />
+        <label><span>Black Stroke (0–40px)</span><b id="valStroke">14px</b></label>
+        <input type="range" id="rngStroke" min="0" max="40" step="1" onchange="pushHistory()" oninput="updateSelectedTextProp('stroke', +this.value)" />
       </div>
       <div class="field">
         <label><span>Line Spacing</span><b id="valLh">1.38</b></label>
-        <input type="range" id="rngLh" min="1.10" max="2.40" step="0.05" oninput="updateSelectedTextProp('lh', +this.value)" />
+        <input type="range" id="rngLh" min="1.10" max="2.40" step="0.05" onchange="pushHistory()" oninput="updateSelectedTextProp('lh', +this.value)" />
       </div>
       <div class="field">
         <label><span>Letter Space (စာလုံးချဲ)</span><b id="valLs">0px</b></label>
-        <input type="range" id="rngLs" min="0" max="12" step="0.5" oninput="updateSelectedTextProp('ls', +this.value)" />
+        <input type="range" id="rngLs" min="0" max="12" step="0.5" onchange="pushHistory()" oninput="updateSelectedTextProp('ls', +this.value)" />
       </div>
       <div class="field">
         <label><span>Box Width (အကျယ်)</span><b id="valW">88%</b></label>
-        <input type="range" id="rngW" min="20" max="98" step="1" oninput="updateSelectedTextProp('w', +this.value)" />
+        <input type="range" id="rngW" min="20" max="98" step="1" onchange="pushHistory()" oninput="updateSelectedTextProp('w', +this.value)" />
       </div>
     </div>
 
     <div class="row">
-      <div style="display:flex;gap:8px;align-items:center">
-        <div class="swatch" style="background:#FFFF00" onclick="updateSelectedTextProp('color','#FFFF00')"></div><div class="swatch" style="background:#FFE600" onclick="updateSelectedTextProp('color','#FFE600')"></div>
-        <div class="swatch" style="background:#FFFFFF" onclick="updateSelectedTextProp('color','#FFFFFF')"></div>
-        <div class="swatch" style="background:#00E5FF" onclick="updateSelectedTextProp('color','#00E5FF')"></div>
-        <div class="swatch" style="background:#FF375F" onclick="updateSelectedTextProp('color','#FF375F')"></div>
-        <div class="swatch" style="background:#32D74B" onclick="updateSelectedTextProp('color','#32D74B')"></div>
-        <button class="pill" id="btnBgToggle" onclick="toggleTextBg()">BG Box</button>
+      <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+        <div class="swatch" style="background:#FFFF00" title="CapCut Bright Yellow" onclick="pushHistory();updateSelectedTextProp('color','#FFFF00')"></div>
+        <div class="swatch" style="background:#FFE600" title="Gold Yellow" onclick="pushHistory();updateSelectedTextProp('color','#FFE600')"></div>
+        <div class="swatch" style="background:#FFFFFF" onclick="pushHistory();updateSelectedTextProp('color','#FFFFFF')"></div>
+        <div class="swatch" style="background:#00E5FF" onclick="pushHistory();updateSelectedTextProp('color','#00E5FF')"></div>
+        <div class="swatch" style="background:#FF375F" onclick="pushHistory();updateSelectedTextProp('color','#FF375F')"></div>
+        <div class="swatch" style="background:#32D74B" onclick="pushHistory();updateSelectedTextProp('color','#32D74B')"></div>
+        <button class="pill" id="btnBgToggle" onclick="pushHistory();toggleTextBg()">BG Box</button>
       </div>
-      <button class="pill" style="background:rgba(255,230,0,0.16);border-color:var(--yellow);color:var(--yellow)" onclick="applyStyleToAllSrt()">SRT အားလုံးပြောင်းမည်</button>
+      <button class="pill" style="background:rgba(255,255,0,0.16);border-color:var(--yellow);color:var(--yellow)" onclick="applyStyleToAllSrt()">SRT အားလုံးပြောင်းမည်</button>
     </div>
   </div>
 </div>
@@ -505,11 +568,11 @@
     <div class="grid2">
       <div class="field">
         <label><span>Opacity</span><b id="valVisOp">92%</b></label>
-        <input type="range" id="rngVisOp" min="15" max="100" value="92" oninput="updateSelectedVisualProp('opacity', this.value/100)" />
+        <input type="range" id="rngVisOp" min="15" max="100" value="92" onchange="pushHistory()" oninput="updateSelectedVisualProp('opacity', this.value/100)" />
       </div>
       <div class="field">
         <label><span>Width</span><b id="valVisW">30%</b></label>
-        <input type="range" id="rngVisW" min="6" max="100" value="30" oninput="updateSelectedVisualProp('w', +this.value)" />
+        <input type="range" id="rngVisW" min="6" max="100" value="30" onchange="pushHistory()" oninput="updateSelectedVisualProp('w', +this.value)" />
       </div>
     </div>
   </div>
@@ -542,14 +605,14 @@
   <div class="sheet-body">
     <div class="field">
       <label><span>Speed</span><b id="valSpeed">1.00x</b></label>
-      <input type="range" id="rngSpeed" min="0.25" max="4.0" step="0.05" value="1.0" oninput="setSpeed(+this.value)" />
+      <input type="range" id="rngSpeed" min="0.25" max="4.0" step="0.05" value="1.0" onchange="pushHistory()" oninput="setSpeed(+this.value)" />
     </div>
     <div class="pill-row">
-      <button class="pill" onclick="setSpeed(0.5)">0.5x</button>
-      <button class="pill" onclick="setSpeed(1.0)">1.0x</button>
-      <button class="pill" onclick="setSpeed(1.25)">1.25x</button>
-      <button class="pill" onclick="setSpeed(1.5)">1.5x</button>
-      <button class="pill" onclick="setSpeed(2.0)">2.0x</button>
+      <button class="pill" onclick="pushHistory();setSpeed(0.5)">0.5x</button>
+      <button class="pill" onclick="pushHistory();setSpeed(1.0)">1.0x</button>
+      <button class="pill" onclick="pushHistory();setSpeed(1.25)">1.25x</button>
+      <button class="pill" onclick="pushHistory();setSpeed(1.5)">1.5x</button>
+      <button class="pill" onclick="pushHistory();setSpeed(2.0)">2.0x</button>
     </div>
   </div>
 </div>
@@ -563,17 +626,17 @@
   <div class="sheet-body">
     <div class="field">
       <label><span>Brightness</span><b id="valBri">100%</b></label>
-      <input type="range" id="rngBri" min="50" max="150" value="100" oninput="setFilter('brightness', +this.value)" />
+      <input type="range" id="rngBri" min="50" max="150" value="100" onchange="pushHistory()" oninput="setFilter('brightness', +this.value)" />
     </div>
     <div class="field">
       <label><span>Contrast</span><b id="valCon">100%</b></label>
-      <input type="range" id="rngCon" min="50" max="150" value="100" oninput="setFilter('contrast', +this.value)" />
+      <input type="range" id="rngCon" min="50" max="150" value="100" onchange="pushHistory()" oninput="setFilter('contrast', +this.value)" />
     </div>
     <div class="field">
       <label><span>Saturation</span><b id="valSat">100%</b></label>
-      <input type="range" id="rngSat" min="0" max="200" value="100" oninput="setFilter('saturate', +this.value)" />
+      <input type="range" id="rngSat" min="0" max="200" value="100" onchange="pushHistory()" oninput="setFilter('saturate', +this.value)" />
     </div>
-    <button class="pill" onclick="resetFilters()">Reset Filter</button>
+    <button class="pill" onclick="pushHistory();resetFilters()">Reset Filter</button>
   </div>
 </div>
 
@@ -677,11 +740,16 @@ const stageWrap = document.getElementById('stageWrap');
 const overlayCanvas = document.getElementById('overlayCanvas');
 const ctx = overlayCanvas.getContext('2d');
 const selBox = document.getElementById('selBox');
-const tlScroll = document.getElementById('tlScroll');
-const tlInner = document.getElementById('tlInner');
+const selRotBtn = document.getElementById('selRotBtn');
+const tlViewport = document.getElementById('tlViewport');
 
 let projects = JSON.parse(localStorage.getItem('aks_video_projects_v2') || '[]');
 let currentProjId = null;
+
+// Undo / Redo Stacks
+const undoStack = [];
+const redoStack = [];
+const MAX_HISTORY = 40;
 
 const state = {
   videoName: '',
@@ -691,7 +759,9 @@ const state = {
   bgmName: '',
   customFontPath: '',
   customFontLoadedName: '',
-  duration: 0,
+  rawDuration: 0,      // Original source video duration
+  tlTime: 0,           // Current EDITED timeline playhead (0 .. getTimelineDuration())
+  activeClipIdx: 0,    // Current clip index playing
   srcW: 1280,
   srcH: 720,
   ratio: 'Original',
@@ -699,14 +769,17 @@ const state = {
   speed: 1.0,
   muteOriginal: false,
   filters: { brightness: 100, contrast: 100, saturate: 100 },
-  pxPerSec: 36,
-  clips: [],
-  texts: [],
-  visuals: [],
-  selected: null, // { type: 'video'|'srt'|'text'|'visual', id: '...' }
+  pxPerSec: 28,
+  clips: [],           // [{id, srcStart, srcEnd}]
+  texts: [],           // SRT + Custom text
+  srtSorted: [],       // Sorted index for O(log N) lookup on 10-hour videos!
+  visuals: [],         // Logo + Blur
+  selected: null,
   expRes: 'Original',
   expRange: 'full',
-  isExporting: false
+  isExporting: false,
+  isFullscreen: false,
+  fsLandscape: false
 };
 
 function toast(msg) {
@@ -714,7 +787,7 @@ function toast(msg) {
   t.textContent = msg;
   t.style.display = 'block';
   clearTimeout(t._tm);
-  t._tm = setTimeout(() => t.style.display = 'none', 2400);
+  t._tm = setTimeout(() => t.style.display = 'none', 2300);
 }
 
 function fmtTime(sec) {
@@ -723,6 +796,193 @@ function fmtTime(sec) {
   const m = Math.floor((sec % 3600) / 60);
   const s = (sec % 60).toFixed(1).padStart(4, '0');
   return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${s}` : `${String(m).padStart(2,'0')}:${s}`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* ================= EDITED TIMELINE DURATION & CLIP MAPPING ================= */
+function getTimelineDuration() {
+  if (!state.clips.length) return state.rawDuration || 0;
+  let total = 0;
+  for (let i = 0; i < state.clips.length; i++) {
+    total += Math.max(0, state.clips[i].srcEnd - state.clips[i].srcStart);
+  }
+  return total;
+}
+
+function tlToSrc(tlT) {
+  const total = getTimelineDuration();
+  const clamped = Math.max(0, Math.min(total, tlT));
+  if (!state.clips.length) return { clipIdx: 0, srcTime: clamped, tlClipStart: 0, tlClipEnd: total };
+  let acc = 0;
+  for (let i = 0; i < state.clips.length; i++) {
+    const c = state.clips[i];
+    const d = Math.max(0, c.srcEnd - c.srcStart);
+    if (clamped <= acc + d || i === state.clips.length - 1) {
+      const offset = Math.max(0, Math.min(d, clamped - acc));
+      return { clipIdx: i, srcTime: c.srcStart + offset, tlClipStart: acc, tlClipEnd: acc + d };
+    }
+    acc += d;
+  }
+  const last = state.clips[state.clips.length - 1];
+  return { clipIdx: state.clips.length - 1, srcTime: last.srcEnd, tlClipStart: total, tlClipEnd: total };
+}
+
+function rebuildSrtIndex() {
+  state.srtSorted = state.texts.filter(x => x.isSrt).sort((a, b) => a.start - b.start);
+}
+
+// Fast O(log N) query for active texts at timeline time t (zero lag on 5,000+ SRTs!)
+function getActiveTextsAt(t) {
+  const out = [];
+  // Custom texts (typically few)
+  for (let i = 0; i < state.texts.length; i++) {
+    const x = state.texts[i];
+    if (!x.isSrt && t >= x.start && t <= x.end) out.push(x);
+  }
+  // Binary search sorted SRTs
+  const arr = state.srtSorted;
+  if (arr.length) {
+    let lo = 0, hi = arr.length - 1, idx = arr.length;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (arr[mid].start <= t) { idx = mid; lo = mid + 1; } else { hi = mid - 1; }
+    }
+    if (idx < arr.length) {
+      for (let i = idx; i >= 0 && t - arr[i].start < 30; i--) {
+        if (t >= arr[i].start && t <= arr[i].end) out.push(arr[i]);
+      }
+    }
+  }
+  return out;
+}
+
+/* ================= NON-STACKING SMOOTH VIDEO SEEKER (No 2h+ Stutter) ================= */
+let pendingSeekSrc = null;
+let lastSeekDispatchMs = 0;
+function seekVideoToTimeline(tlT, immediate = false) {
+  const dur = getTimelineDuration();
+  state.tlTime = Math.max(0, Math.min(dur, tlT));
+  const mapped = tlToSrc(state.tlTime);
+  state.activeClipIdx = mapped.clipIdx;
+  updateTimeLabels();
+
+  const targetSrc = mapped.srcTime;
+  const now = performance.now();
+  if (immediate || (!videoEl.seeking && now - lastSeekDispatchMs > 45)) {
+    if (Math.abs((videoEl.currentTime || 0) - targetSrc) > 0.025) {
+      lastSeekDispatchMs = now;
+      pendingSeekSrc = null;
+      try { videoEl.currentTime = targetSrc; } catch (_) {}
+    }
+  } else {
+    pendingSeekSrc = targetSrc;
+  }
+}
+
+videoEl.addEventListener('seeked', () => {
+  if (pendingSeekSrc !== null) {
+    const t = pendingSeekSrc;
+    pendingSeekSrc = null;
+    if (Math.abs((videoEl.currentTime || 0) - t) > 0.03) {
+      try { videoEl.currentTime = t; } catch (_) {}
+    }
+  }
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+});
+
+function updateTimeLabels() {
+  const dur = getTimelineDuration();
+  const curStr = fmtTime(state.tlTime);
+  const durStr = fmtTime(dur);
+  document.getElementById('curTimeLbl').textContent = curStr;
+  document.getElementById('durTimeLbl').textContent = '/ ' + durStr;
+  if (state.isFullscreen) {
+    document.getElementById('fsCurTime').textContent = curStr;
+    document.getElementById('fsDurTime').textContent = '/ ' + durStr;
+    const fsSeek = document.getElementById('fsSeek');
+    fsSeek.max = Math.max(0.1, dur);
+    fsSeek.value = state.tlTime;
+  }
+}
+
+/* ================= UNDO / REDO HISTORY ================= */
+function captureSnapshot() {
+  return JSON.stringify({
+    clips: state.clips,
+    texts: state.texts.map(t => ({ ...t, _box: undefined })),
+    visuals: state.visuals.map(v => ({ ...v, _img: undefined, _box: undefined })),
+    ratio: state.ratio,
+    mirror: state.mirror,
+    speed: state.speed,
+    filters: { ...state.filters },
+    tlTime: state.tlTime
+  });
+}
+
+function pushHistory() {
+  undoStack.push(captureSnapshot());
+  if (undoStack.length > MAX_HISTORY) undoStack.shift();
+  redoStack.length = 0;
+  updateUndoRedoButtons();
+}
+
+function restoreSnapshot(snapStr) {
+  const snap = JSON.parse(snapStr);
+  state.clips = snap.clips || [];
+  state.texts = snap.texts || [];
+  state.visuals = (snap.visuals || []).map(v => {
+    if (v.srcBase64) {
+      const img = new Image();
+      img.src = v.srcBase64;
+      v._img = img;
+    }
+    return v;
+  });
+  state.ratio = snap.ratio || 'Original';
+  state.mirror = !!snap.mirror;
+  state.speed = snap.speed || 1.0;
+  state.filters = snap.filters || { brightness: 100, contrast: 100, saturate: 100 };
+  state.selected = null;
+  rebuildSrtIndex();
+
+  document.getElementById('ratioBtn').textContent = `▭ ${state.ratio} ▾`;
+  videoEl.playbackRate = state.speed;
+  applyVideoCssTransform();
+  resizeStage();
+
+  const dur = getTimelineDuration();
+  seekVideoToTimeline(Math.min(snap.tlTime || 0, dur), true);
+  renderTimeline();
+  renderCtxBar();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(captureSnapshot());
+  const prev = undoStack.pop();
+  restoreSnapshot(prev);
+  updateUndoRedoButtons();
+  toast('↶ နောက်ပြန်ဆုတ်ပြီး (Undo)');
+}
+
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(captureSnapshot());
+  const next = redoStack.pop();
+  restoreSnapshot(next);
+  updateUndoRedoButtons();
+  toast('↷ ရှေ့ပြန်သွားပြီး (Redo)');
+}
+
+function updateUndoRedoButtons() {
+  document.getElementById('undoBtn').disabled = undoStack.length === 0;
+  document.getElementById('redoBtn').disabled = redoStack.length === 0;
 }
 
 /* ================= HOME PROJECTS ================= */
@@ -749,10 +1009,6 @@ function renderProjects() {
   `).join('');
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-}
-
 function createNewProjectFlow() {
   currentProjId = 'p_' + Date.now();
   resetEditorState();
@@ -762,10 +1018,12 @@ function createNewProjectFlow() {
 function resetEditorState() {
   state.videoName = ''; state.videoUri = ''; state.streamUrl = '';
   state.bgmUri = ''; state.bgmName = '';
-  state.duration = 0; state.ratio = 'Original'; state.mirror = false;
+  state.rawDuration = 0; state.tlTime = 0; state.activeClipIdx = 0;
+  state.ratio = 'Original'; state.mirror = false;
   state.speed = 1.0; state.muteOriginal = false;
   state.filters = { brightness: 100, contrast: 100, saturate: 100 };
-  state.clips = []; state.texts = []; state.visuals = []; state.selected = null;
+  state.clips = []; state.texts = []; state.srtSorted = []; state.visuals = []; state.selected = null;
+  undoStack.length = 0; redoStack.length = 0; updateUndoRedoButtons();
   document.getElementById('ratioBtn').textContent = '▭ Original ▾';
   document.getElementById('mirrorToolBtn').classList.remove('active');
 }
@@ -774,13 +1032,15 @@ function openProject(id) {
   const p = projects.find(x => x.id === id);
   if (!p) return;
   currentProjId = p.id;
+  undoStack.length = 0; redoStack.length = 0; updateUndoRedoButtons();
   Object.assign(state, {
     videoName: p.name || '',
     videoUri: p.videoUri || '',
     streamUrl: p.streamUrl || '',
     bgmUri: p.bgmUri || '',
     bgmName: p.bgmName || '',
-    duration: p.duration || 0,
+    rawDuration: p.rawDuration || p.duration || 0,
+    tlTime: 0,
     ratio: p.ratio || 'Original',
     mirror: !!p.mirror,
     speed: p.speed || 1.0,
@@ -788,9 +1048,14 @@ function openProject(id) {
     filters: p.filters || { brightness: 100, contrast: 100, saturate: 100 },
     clips: p.clips || [],
     texts: p.texts || [],
-    visuals: p.visuals || [],
+    visuals: (p.visuals || []).map(v => {
+      if (v.srcBase64) { const img = new Image(); img.src = v.srcBase64; v._img = img; }
+      return v;
+    }),
     selected: null
   });
+  rebuildSrtIndex();
+  document.getElementById('ratioBtn').textContent = `▭ ${state.ratio} ▾`;
   showScreen('editorScreen');
   if (state.streamUrl) {
     loadVideoStream(state.streamUrl);
@@ -807,8 +1072,10 @@ function deleteProject(id) {
 }
 
 function saveAndExitHome() {
+  if (state.isFullscreen) exitFullscreen();
   videoEl.pause();
   bgmEl.pause();
+  document.getElementById('playBtn').textContent = '▶';
   if (currentProjId && state.videoName) {
     const rec = {
       id: currentProjId,
@@ -817,15 +1084,16 @@ function saveAndExitHome() {
       streamUrl: state.streamUrl,
       bgmUri: state.bgmUri,
       bgmName: state.bgmName,
-      duration: state.duration,
+      rawDuration: state.rawDuration,
+      duration: getTimelineDuration(),
       ratio: state.ratio,
       mirror: state.mirror,
       speed: state.speed,
       muteOriginal: state.muteOriginal,
       filters: state.filters,
       clips: state.clips,
-      texts: state.texts,
-      visuals: state.visuals.map(v => ({...v, _img: undefined})),
+      texts: state.texts.map(t => ({ ...t, _box: undefined })),
+      visuals: state.visuals.map(v => ({ ...v, _img: undefined, _box: undefined })),
       date: new Date().toLocaleDateString()
     };
     const idx = projects.findIndex(x => x.id === currentProjId);
@@ -846,11 +1114,8 @@ function showScreen(id) {
 let openEditorOnPick = false;
 function pickVideoForCurrentProject(enterEditor = false) {
   openEditorOnPick = enterEditor;
-  if (isNative()) {
-    window.AndroidBridge.pickVideo();
-  } else {
-    document.getElementById('videoFileFallback').click();
-  }
+  if (isNative()) window.AndroidBridge.pickVideo();
+  else document.getElementById('videoFileFallback').click();
 }
 
 window.onNativeVideoPicked = function(jsonStr) {
@@ -858,6 +1123,8 @@ window.onNativeVideoPicked = function(jsonStr) {
   state.videoName = info.name || 'video.mp4';
   state.videoUri = info.uri;
   state.streamUrl = info.streamUrl;
+  state.clips = [];
+  state.tlTime = 0;
   if (openEditorOnPick) showScreen('editorScreen');
   loadVideoStream(info.streamUrl);
   toast('Video ချက်ချင်းတင်ပြီးပါပြီ: ' + state.videoName);
@@ -870,16 +1137,15 @@ document.getElementById('videoFileFallback').addEventListener('change', e => {
   state.videoName = f.name;
   state.videoUri = url;
   state.streamUrl = url;
+  state.clips = [];
+  state.tlTime = 0;
   if (openEditorOnPick) showScreen('editorScreen');
   loadVideoStream(url);
 });
 
 function pickAudioTrack() {
-  if (isNative()) {
-    window.AndroidBridge.pickAudio();
-  } else {
-    document.getElementById('audioFileFallback').click();
-  }
+  if (isNative()) window.AndroidBridge.pickAudio();
+  else document.getElementById('audioFileFallback').click();
 }
 
 window.onNativeAudioPicked = function(jsonStr) {
@@ -908,20 +1174,20 @@ function loadVideoStream(url) {
 }
 
 videoEl.addEventListener('loadedmetadata', () => {
-  state.duration = videoEl.duration || 0;
+  state.rawDuration = videoEl.duration || 0;
   state.srcW = videoEl.videoWidth || 1280;
   state.srcH = videoEl.videoHeight || 720;
-  if (!state.clips.length && state.duration > 0) {
-    state.clips = [{ id: 'c_' + Date.now(), srcStart: 0, srcEnd: state.duration }];
+  if (!state.clips.length && state.rawDuration > 0) {
+    state.clips = [{ id: 'c_' + Date.now(), srcStart: 0, srcEnd: state.rawDuration }];
   }
-  document.getElementById('durTimeLbl').textContent = '/ ' + fmtTime(state.duration);
   resizeStage();
   applyVideoCssTransform();
+  seekVideoToTimeline(state.tlTime, true);
   renderTimeline();
   drawPreviewOverlays();
 });
 
-/* ================= STAGE & WYSIWYG CANVAS ================= */
+/* ================= STAGE & FULLSCREEN MODE ================= */
 function getTargetAspect() {
   if (state.ratio === 'Original') return (state.srcW || 16) / (state.srcH || 9);
   const [a, b] = state.ratio.split(':').map(Number);
@@ -943,7 +1209,65 @@ function resizeStage() {
   drawPreviewOverlays();
   updateSelBoxDOM();
 }
-window.addEventListener('resize', resizeStage);
+window.addEventListener('resize', () => {
+  resizeStage();
+  renderTimeline();
+});
+
+let fsHudTimer = null;
+function enterFullscreen() {
+  closeSheets();
+  state.isFullscreen = true;
+  state.fsLandscape = getTargetAspect() >= 1.1;
+  document.body.classList.add('fs-mode');
+  if (isNative()) window.AndroidBridge.setFullscreenMode(true, state.fsLandscape);
+  showFsHudTemporarily();
+  updateTimeLabels();
+  document.getElementById('fsPlayBtn').textContent = videoEl.paused ? '▶ Play' : '⏸ Pause';
+  setTimeout(resizeStage, 120);
+  setTimeout(resizeStage, 350);
+}
+
+function exitFullscreen() {
+  state.isFullscreen = false;
+  state.fsLandscape = false;
+  document.body.classList.remove('fs-mode');
+  document.getElementById('fsHud').classList.remove('show');
+  if (isNative()) window.AndroidBridge.setFullscreenMode(false, false);
+  setTimeout(() => { resizeStage(); renderTimeline(); }, 120);
+  setTimeout(() => { resizeStage(); renderTimeline(); }, 350);
+}
+
+function toggleFsLandscape() {
+  state.fsLandscape = !state.fsLandscape;
+  if (isNative()) window.AndroidBridge.setFullscreenMode(true, state.fsLandscape);
+  setTimeout(resizeStage, 200);
+}
+
+function handleStageWrapClick() {
+  if (!state.isFullscreen) return;
+  const hud = document.getElementById('fsHud');
+  if (hud.classList.contains('show')) {
+    hud.classList.remove('show');
+  } else {
+    showFsHudTemporarily();
+  }
+}
+
+function showFsHudTemporarily() {
+  const hud = document.getElementById('fsHud');
+  hud.classList.add('show');
+  clearTimeout(fsHudTimer);
+  fsHudTimer = setTimeout(() => {
+    if (!videoEl.paused && state.isFullscreen) hud.classList.remove('show');
+  }, 3200);
+}
+
+function onFsSeekInput(val) {
+  seekVideoToTimeline(val, false);
+  drawPreviewOverlays();
+  showFsHudTemporarily();
+}
 
 function applyVideoCssTransform() {
   const flip = state.mirror ? 'scaleX(-1)' : '';
@@ -953,6 +1277,7 @@ function applyVideoCssTransform() {
 }
 
 function setRatio(r) {
+  pushHistory();
   state.ratio = r;
   document.getElementById('ratioBtn').textContent = `▭ ${r} ▾`;
   resizeStage();
@@ -960,6 +1285,7 @@ function setRatio(r) {
 }
 
 function toggleMirror() {
+  pushHistory();
   state.mirror = !state.mirror;
   applyVideoCssTransform();
   toast(state.mirror ? 'Mirror ON (ဘယ်ညာလှန်ပြီး)' : 'Mirror OFF');
@@ -988,7 +1314,7 @@ function resetFilters() {
   setFilter('brightness', 100);
 }
 
-/* ================= MYANMAR-SAFE TEXT WRAPPING & DRAW ================= */
+/* ================= MYANMAR-SAFE TEXT WRAPPING & EXACT BOUNDS ================= */
 function segmentGraphemes(str) {
   if (typeof Intl !== 'undefined' && Intl.Segmenter) {
     const seg = new Intl.Segmenter('my', { granularity: 'grapheme' });
@@ -1059,16 +1385,19 @@ function drawPreviewOverlays() {
   const H = stageBox.clientHeight;
   if (!W || !H) return;
   ctx.clearRect(0, 0, W, H);
-  const t = videoEl.currentTime || 0;
+  const t = state.tlTime;
   const refScale = H / 720;
 
   // 1. Visuals (Blur & Logo)
-  for (const v of state.visuals) {
-    if (t < v.start || t > v.end) continue;
+  for (let i = 0; i < state.visuals.length; i++) {
+    const v = state.visuals[i];
+    if (t < v.start || t > v.end) { v._box = null; continue; }
     const cx = (v.x / 100) * W;
     const cy = (v.y / 100) * H;
     const bw = (v.w / 100) * W;
     const bh = (v.h / 100) * H;
+    v._box = { left: cx - bw/2, top: cy - bh/2, width: bw, height: bh };
+
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((v.rot || 0) * Math.PI / 180);
@@ -1084,10 +1413,10 @@ function drawPreviewOverlays() {
         ctx.fillStyle = 'rgba(14, 16, 22, 0.85)';
         roundRect(ctx, -bw/2, -bh/2, bw, bh, 12 * refScale);
         ctx.fill();
-        ctx.strokeStyle = '#FFE600';
+        ctx.strokeStyle = '#FFFF00';
         ctx.lineWidth = Math.max(1.5, 3 * refScale);
         ctx.stroke();
-        ctx.fillStyle = '#FFE600';
+        ctx.fillStyle = '#FFFF00';
         ctx.font = `900 ${Math.max(10, bh * 0.56)}px sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('AKS', 0, 1);
@@ -1096,9 +1425,11 @@ function drawPreviewOverlays() {
     ctx.restore();
   }
 
-  // 2. Texts & SRT
-  for (const item of state.texts) {
-    if (t < item.start || t > item.end || !item.text) continue;
+  // 2. Active Texts & SRT (O(log N) lookup!)
+  const activeTexts = getActiveTextsAt(t);
+  for (let k = 0; k < activeTexts.length; k++) {
+    const item = activeTexts[k];
+    if (!item.text) { item._box = null; continue; }
     const cx = (item.x / 100) * W;
     const cy = (item.y / 100) * H;
     const maxBoxW = Math.max(40, (item.w / 100) * W);
@@ -1115,11 +1446,23 @@ function drawPreviewOverlays() {
     if ('letterSpacing' in ctx) ctx.letterSpacing = ((item.ls || 0) * refScale) + 'px';
 
     const lines = wrapTextMyanmarSafe(ctx, item.text, maxBoxW, item.max2Lines ? 2 : 0);
-    const totalH = lines.length * lineH;
+    const totalH = Math.max(lineH, lines.length * lineH);
     const topY = item.fixedBottom ? -totalH : -totalH / 2;
+    const maxLW = lines.length ? Math.max(...lines.map(l => ctx.measureText(l).width)) : 40;
+
+    // Exact Tight Selection Box hugging rendered lines!
+    const padX = Math.max(10, strokePx * 0.7 + 8);
+    const padY = Math.max(4, strokePx * 0.45 + 3);
+    const boxW = Math.min(W - 4, Math.max(44, maxLW + padX * 2));
+    const boxH = Math.max(20, totalH + padY * 2);
+    item._box = {
+      left: cx - boxW / 2,
+      top: cy + topY - padY,
+      width: boxW,
+      height: boxH
+    };
 
     if (item.bg && lines.length) {
-      const maxLW = Math.max(...lines.map(l => ctx.measureText(l).width));
       const px = 14 * refScale, py = 8 * refScale;
       ctx.fillStyle = 'rgba(0,0,0,0.72)';
       roundRect(ctx, -maxLW/2 - px, topY - py, maxLW + px*2, totalH + py*2, 8 * refScale);
@@ -1130,13 +1473,28 @@ function drawPreviewOverlays() {
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = strokePx * 1.65;
-    ctx.fillStyle = item.color || '#FFE600';
+    ctx.fillStyle = item.color || '#FFFF00';
 
-    lines.forEach((line, i) => {
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
       const ly = topY + (i + 0.5) * lineH;
-      if (strokePx > 0.3) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 4 * refScale; ctx.shadowOffsetY = 2 * refScale; ctx.strokeText(line, 0, ly); ctx.restore(); }
+      if (strokePx > 0.3) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 4 * refScale;
+        ctx.shadowOffsetY = 2 * refScale;
+        ctx.strokeText(line, 0, ly);
+        ctx.restore();
+      }
       ctx.fillText(line, 0, ly);
-    });
+      if ((item.weight || 800) >= 700) {
+        ctx.save();
+        ctx.strokeStyle = item.color || '#FFFF00';
+        ctx.lineWidth = Math.max(0.6, fontSize * 0.036);
+        ctx.strokeText(line, 0, ly);
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
 }
@@ -1146,7 +1504,7 @@ function roundRect(c, x, y, w, h, r) {
   c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h);
 }
 
-/* ================= VN SELECTION BOX & 60FPS TOUCH DRAG ================= */
+/* ================= TIGHT VN SELECTION BOX & 60FPS TOUCH DRAG ================= */
 function getSelectedObj() {
   if (!state.selected) return null;
   if (state.selected.type === 'srt' || state.selected.type === 'text') {
@@ -1159,31 +1517,34 @@ function getSelectedObj() {
 }
 
 function updateSelBoxDOM() {
+  if (state.isFullscreen) { selBox.style.display = 'none'; return; }
   const obj = getSelectedObj();
-  const t = videoEl.currentTime || 0;
-  if (!obj || t < obj.start || t > obj.end) {
+  const t = state.tlTime;
+  if (!obj || t < obj.start || t > obj.end || !obj._box) {
     selBox.style.display = 'none';
     return;
   }
-  const W = stageBox.clientWidth, H = stageBox.clientHeight;
-  const cx = (obj.x / 100) * W;
-  const cy = (obj.y / 100) * H;
-  let bw = (obj.w / 100) * W;
-  let bh = (obj.h ? (obj.h / 100) * H : Math.max(36, obj.size * (H / 720) * 2.4));
-
+  const b = obj._box;
+  const H = stageBox.clientHeight;
   selBox.style.display = 'block';
-  selBox.style.width = bw + 'px';
-  selBox.style.height = bh + 'px';
-  selBox.style.left = (cx - bw / 2) + 'px';
-  selBox.style.top = (obj.fixedBottom ? (cy - bh) : (cy - bh / 2)) + 'px';
+  selBox.style.left = b.left + 'px';
+  selBox.style.top = b.top + 'px';
+  selBox.style.width = b.width + 'px';
+  selBox.style.height = b.height + 'px';
   selBox.style.transform = `rotate(${obj.rot || 0}deg)`;
+
+  // Auto-flip rotate button to top if box is close to bottom edge
+  const nearBottom = (b.top + b.height) > (H - 34);
+  selRotBtn.classList.toggle('top-pos', nearBottom);
 }
 
 let dragState = null;
 stageBox.addEventListener('pointerdown', e => {
+  if (state.isFullscreen) return;
   const handle = e.target.dataset?.handle || null;
   if (handle && getSelectedObj()) {
     e.stopPropagation();
+    pushHistory();
     const obj = getSelectedObj();
     dragState = {
       mode: handle, obj,
@@ -1194,26 +1555,33 @@ stageBox.addEventListener('pointerdown', e => {
     stageBox.setPointerCapture(e.pointerId);
     return;
   }
-  // Tap to select active overlay
+
   const rect = stageBox.getBoundingClientRect();
-  const px = ((e.clientX - rect.left) / rect.width) * 100;
-  const py = ((e.clientY - rect.top) / rect.height) * 100;
-  const t = videoEl.currentTime || 0;
+  const lx = e.clientX - rect.left;
+  const ly = e.clientY - rect.top;
+  const t = state.tlTime;
 
   let hit = null;
-  for (const item of [...state.texts].reverse()) {
-    if (t >= item.start && t <= item.end && Math.abs(px - item.x) <= item.w/2 + 6 && Math.abs(py - item.y) <= 14) {
+  const activeTexts = getActiveTextsAt(t);
+  for (let i = activeTexts.length - 1; i >= 0; i--) {
+    const item = activeTexts[i];
+    const b = item._box;
+    if (b && lx >= b.left - 12 && lx <= b.left + b.width + 12 && ly >= b.top - 12 && ly <= b.top + b.height + 12) {
       hit = { type: item.isSrt ? 'srt' : 'text', id: item.id, obj: item }; break;
     }
   }
   if (!hit) {
-    for (const v of [...state.visuals].reverse()) {
-      if (t >= v.start && t <= v.end && Math.abs(px - v.x) <= v.w/2 + 5 && Math.abs(py - v.y) <= v.h/2 + 5) {
+    for (let i = state.visuals.length - 1; i >= 0; i--) {
+      const v = state.visuals[i];
+      const b = v._box;
+      if (b && lx >= b.left - 10 && lx <= b.left + b.width + 10 && ly >= b.top - 10 && ly <= b.top + b.height + 10) {
         hit = { type: 'visual', id: v.id, obj: v }; break;
       }
     }
   }
   if (hit) {
+    e.stopPropagation();
+    pushHistory();
     selectItem(hit.type, hit.id);
     dragState = {
       mode: 'move', obj: hit.obj,
@@ -1255,7 +1623,6 @@ stageBox.addEventListener('pointermove', e => {
     const cy = rect.top + (o.y / 100) * rect.height;
     o.rot = Math.round(Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI - 90);
   } else {
-    // 4 Corners => Scale font size (for text) or W+H (for logo/blur)
     const dir = (dragState.mode === 'tr' || dragState.mode === 'br') ? 1 : -1;
     if (o.size !== undefined) {
       o.size = Math.max(6, Math.min(64, Math.round(dragState.initSize + dxPct * 0.55 * dir)));
@@ -1282,168 +1649,312 @@ stageBox.addEventListener('pointerup', () => {
   document.getElementById('snapPill').style.display = 'none';
 });
 
-/* ================= PLAYBACK & TIMELINE SYNC ================= */
-let isScrollingByVideo = false;
+/* ================= PLAYBACK LOOP (Multi-Clip Seamless Stitching!) ================= */
 function togglePlay() {
   if (state.isExporting) return;
+  const totalDur = getTimelineDuration();
+  if (totalDur <= 0) return;
+
   if (videoEl.paused) {
-    videoEl.play();
-    if (bgmEl.src) { bgmEl.currentTime = videoEl.currentTime % (bgmEl.duration || 1); bgmEl.play().catch(()=>{}); }
+    if (state.tlTime >= totalDur - 0.08) {
+      seekVideoToTimeline(0, true);
+    } else {
+      seekVideoToTimeline(state.tlTime, true);
+    }
+    videoEl.play().catch(()=>{});
+    if (bgmEl.src) {
+      try { bgmEl.currentTime = state.tlTime % (bgmEl.duration || 1); bgmEl.play().catch(()=>{}); } catch(_){}
+    }
     document.getElementById('playBtn').textContent = '⏸';
+    document.getElementById('fsPlayBtn').textContent = '⏸ Pause';
     requestAnimationFrame(playbackLoop);
   } else {
-    videoEl.pause();
-    bgmEl.pause();
-    document.getElementById('playBtn').textContent = '▶';
+    pausePlayback();
   }
 }
 
+function pausePlayback() {
+  videoEl.pause();
+  bgmEl.pause();
+  document.getElementById('playBtn').textContent = '▶';
+  document.getElementById('fsPlayBtn').textContent = '▶ Play';
+}
+
+let lastTlDrawMs = 0;
 function playbackLoop() {
   if (videoEl.paused || state.isExporting) return;
-  const t = videoEl.currentTime;
-  document.getElementById('curTimeLbl').textContent = fmtTime(t);
-  isScrollingByVideo = true;
-  tlScroll.scrollLeft = t * state.pxPerSec;
-  isScrollingByVideo = false;
+
+  const clips = state.clips;
+  if (clips.length) {
+    const idx = Math.min(state.activeClipIdx, clips.length - 1);
+    const c = clips[idx];
+    const srcT = videoEl.currentTime;
+
+    if (srcT >= c.srcEnd - 0.04) {
+      if (idx + 1 < clips.length) {
+        state.activeClipIdx = idx + 1;
+        const nextC = clips[state.activeClipIdx];
+        let acc = 0;
+        for (let i = 0; i < state.activeClipIdx; i++) acc += (clips[i].srcEnd - clips[i].srcStart);
+        state.tlTime = acc;
+        videoEl.currentTime = nextC.srcStart;
+      } else {
+        state.tlTime = getTimelineDuration();
+        pausePlayback();
+        updateTimeLabels();
+        renderTimeline();
+        drawPreviewOverlays();
+        return;
+      }
+    } else {
+      let acc = 0;
+      for (let i = 0; i < idx; i++) acc += (clips[i].srcEnd - clips[i].srcStart);
+      state.tlTime = acc + Math.max(0, srcT - c.srcStart);
+    }
+  } else {
+    state.tlTime = videoEl.currentTime || 0;
+  }
+
+  updateTimeLabels();
   drawPreviewOverlays();
   updateSelBoxDOM();
+
+  // Render lightweight viewport timeline at ~30fps during playback (zero lag even at 9 hours!)
+  const now = performance.now();
+  if (!state.isFullscreen && now - lastTlDrawMs > 32) {
+    lastTlDrawMs = now;
+    renderTimeline();
+  }
   requestAnimationFrame(playbackLoop);
 }
 
 videoEl.addEventListener('ended', () => {
-  document.getElementById('playBtn').textContent = '▶';
-  bgmEl.pause();
+  pausePlayback();
 });
 
 function seekRelative(delta) {
-  videoEl.currentTime = Math.max(0, Math.min(state.duration, (videoEl.currentTime || 0) + delta));
-  syncUIFromVideoTime();
-}
-
-function syncUIFromVideoTime() {
-  const t = videoEl.currentTime || 0;
-  document.getElementById('curTimeLbl').textContent = fmtTime(t);
-  isScrollingByVideo = true;
-  tlScroll.scrollLeft = t * state.pxPerSec;
-  isScrollingByVideo = false;
+  seekVideoToTimeline(state.tlTime + delta, true);
+  renderTimeline();
   drawPreviewOverlays();
   updateSelBoxDOM();
 }
 
-let scrubRenderRaf = null;
-tlScroll.addEventListener('scroll', () => {
-  if (isScrollingByVideo) return;
-  const t = Math.max(0, Math.min(state.duration, tlScroll.scrollLeft / state.pxPerSec));
-  if (Math.abs((videoEl.currentTime || 0) - t) > 0.03) {
-    videoEl.currentTime = t;
-  }
-  document.getElementById('curTimeLbl').textContent = fmtTime(t);
-  if (!scrubRenderRaf) {
-    scrubRenderRaf = requestAnimationFrame(() => {
-      scrubRenderRaf = null;
-      drawPreviewOverlays();
-      updateSelBoxDOM();
-      renderTimelineVisible();
-    });
-  }
-});
+/* ================= ZERO-LAG VIRTUAL VIEWPORT TIMELINE PAN + PINCH ================= */
+let tlDrag = null;
+let tlPinch = null;
+let tlInertiaRaf = null;
+let tlVelocity = 0;
 
-// 2-Finger Pinch-to-Zoom Timeline
-let pinchDist0 = 0, pinchPx0 = 36;
-tlScroll.addEventListener('touchstart', e => {
+tlViewport.addEventListener('touchstart', e => {
+  cancelAnimationFrame(tlInertiaRaf);
   if (e.touches.length === 2) {
-    pinchDist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    pinchPx0 = state.pxPerSec;
+    tlDrag = null;
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    tlPinch = { dist0: d, px0: state.pxPerSec };
   }
 }, { passive: true });
-tlScroll.addEventListener('touchmove', e => {
-  if (e.touches.length === 2 && pinchDist0 > 0) {
+
+tlViewport.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && tlPinch) {
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    state.pxPerSec = Math.max(4, Math.min(180, pinchPx0 * (d / pinchDist0)));
+    state.pxPerSec = Math.max(0.5, Math.min(180, tlPinch.px0 * (d / tlPinch.dist0)));
     renderTimeline();
   }
 }, { passive: true });
 
-function zoomTimeline(factor) {
-  state.pxPerSec = Math.max(4, Math.min(180, state.pxPerSec * factor));
+tlViewport.addEventListener('touchend', e => {
+  if (e.touches.length < 2) tlPinch = null;
+}, { passive: true });
+
+tlViewport.addEventListener('pointerdown', e => {
+  if (tlPinch) return;
+  cancelAnimationFrame(tlInertiaRaf);
+  tlDrag = {
+    startX: e.clientX,
+    lastX: e.clientX,
+    lastTs: performance.now(),
+    initTime: state.tlTime,
+    moved: false
+  };
+  tlVelocity = 0;
+  tlViewport.setPointerCapture(e.pointerId);
+});
+
+tlViewport.addEventListener('pointermove', e => {
+  if (!tlDrag || tlPinch) return;
+  const dx = e.clientX - tlDrag.startX;
+  if (Math.abs(dx) > 4) tlDrag.moved = true;
+  if (!tlDrag.moved) return;
+
+  if (!videoEl.paused) pausePlayback();
+  const now = performance.now();
+  const stepDx = e.clientX - tlDrag.lastX;
+  const dt = Math.max(1, now - tlDrag.lastTs);
+  tlVelocity = (stepDx / dt) * 16; // px per frame
+  tlDrag.lastX = e.clientX;
+  tlDrag.lastTs = now;
+
+  const newT = tlDrag.initTime - (dx / state.pxPerSec);
+  seekVideoToTimeline(newT, false);
   renderTimeline();
-  syncUIFromVideoTime();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+});
+
+tlViewport.addEventListener('pointerup', () => {
+  if (!tlDrag) return;
+  const moved = tlDrag.moved;
+  tlDrag = null;
+  if (moved) {
+    if (Math.abs(tlVelocity) > 1.5) {
+      const coast = () => {
+        tlVelocity *= 0.90;
+        if (Math.abs(tlVelocity) < 0.4) {
+          seekVideoToTimeline(state.tlTime, true);
+          return;
+        }
+        seekVideoToTimeline(state.tlTime - (tlVelocity / state.pxPerSec), false);
+        renderTimeline();
+        drawPreviewOverlays();
+        updateSelBoxDOM();
+        tlInertiaRaf = requestAnimationFrame(coast);
+      };
+      tlInertiaRaf = requestAnimationFrame(coast);
+    } else {
+      seekVideoToTimeline(state.tlTime, true);
+    }
+  }
+});
+
+function zoomTimeline(factor) {
+  state.pxPerSec = Math.max(0.5, Math.min(180, state.pxPerSec * factor));
+  renderTimeline();
 }
 
-/* ================= VIRTUALIZED TIMELINE RENDERER ================= */
+/* ================= VIRTUAL VIEWPORT RENDERER (100% Viewport Width!) ================= */
 function renderTimeline() {
-  const pad = Math.floor(tlScroll.clientWidth / 2);
-  const dur = Math.max(state.duration, 10);
-  const totalW = Math.ceil(dur * state.pxPerSec) + pad * 2;
-  tlInner.style.width = totalW + 'px';
-  renderTimelineVisible();
-}
+  const vw = tlViewport.clientWidth || (window.innerWidth - 46);
+  const centerX = vw / 2;
+  const px = state.pxPerSec;
+  const t0 = state.tlTime;
+  const dur = Math.max(getTimelineDuration(), 1);
+  const visStart = Math.max(0, t0 - centerX / px - 2);
+  const visEnd = Math.min(dur, t0 + centerX / px + 2);
 
-function renderTimelineVisible() {
-  const pad = Math.floor(tlScroll.clientWidth / 2);
-  const viewL = tlScroll.scrollLeft;
-  const viewR = viewL + tlScroll.clientWidth;
-  const visStart = Math.max(0, (viewL - pad) / state.pxPerSec - 2);
-  const visEnd = Math.min(Math.max(state.duration, 10), (viewR - pad) / state.pxPerSec + 2);
+  const timeToX = s => centerX + (s - t0) * px;
 
-  // Ruler ticks
-  const step = state.pxPerSec < 8 ? 30 : state.pxPerSec < 20 ? 10 : state.pxPerSec < 50 ? 5 : 1;
+  // 1. Ruler ticks
+  const step = px < 1.2 ? 300 : px < 3 ? 120 : px < 8 ? 30 : px < 20 ? 10 : px < 50 ? 5 : 1;
   let rHtml = '';
-  for (let s = Math.floor(visStart / step) * step; s <= visEnd; s += step) {
-    if (s < 0) continue;
-    const left = pad + s * state.pxPerSec;
-    rHtml += `<div class="tick" style="left:${left}px">${fmtTime(s).slice(0, -2)}</div>`;
+  const firstTick = Math.max(0, Math.floor(visStart / step) * step);
+  for (let s = firstTick; s <= visEnd + step; s += step) {
+    if (s > dur + 0.01) break;
+    const x = timeToX(s);
+    if (x < -40 || x > vw + 40) continue;
+    rHtml += `<div class="tick" style="left:${x.toFixed(1)}px">${fmtTime(s).slice(0, -2)}</div>`;
   }
   document.getElementById('tlRuler').innerHTML = rHtml;
 
-  // Music Track
-  document.getElementById('trackMusic').innerHTML = state.bgmName
-    ? `<div class="tl-clip music" style="left:${pad}px;width:${Math.max(60, state.duration*state.pxPerSec)}px">♫ ${escapeHtml(state.bgmName)}</div>`
-    : `<div class="tl-placeholder">Tap ♫+ to add music</div>`;
+  // Helper to clip DOM box to viewport bounds so no element ever exceeds screen width!
+  const makeBoxStyle = (startS, endS) => {
+    const rawL = timeToX(startS);
+    const rawR = timeToX(endS);
+    const cL = Math.max(-8, rawL);
+    const cR = Math.min(vw + 8, rawR);
+    if (cR <= -8 || cL >= vw + 8) return null;
+    return `left:${cL.toFixed(1)}px;width:${Math.max(12, cR - cL).toFixed(1)}px`;
+  };
 
-  // Custom Text Track
-  const customTexts = state.texts.filter(x => !x.isSrt && x.end >= visStart && x.start <= visEnd);
-  document.getElementById('trackText').innerHTML = state.texts.some(x => !x.isSrt)
-    ? customTexts.map(x => {
-        const sel = state.selected?.id === x.id ? 'selected' : '';
-        return `<div class="tl-clip text ${sel}" style="left:${pad + x.start*state.pxPerSec}px;width:${Math.max(24,(x.end-x.start)*state.pxPerSec)}px" onclick="selectItem('text','${x.id}')">${escapeHtml(x.text)}</div>`;
-      }).join('')
-    : `<div class="tl-placeholder">Tap T+ to add text</div>`;
+  // 2. Music Track
+  if (state.bgmName) {
+    const st = makeBoxStyle(0, dur);
+    document.getElementById('trackMusic').innerHTML = st
+      ? `<div class="tl-clip music" style="${st}">♫ ${escapeHtml(state.bgmName)}</div>` : '';
+  } else {
+    document.getElementById('trackMusic').innerHTML = `<div class="tl-placeholder">Tap ♫+ to add music</div>`;
+  }
 
-  // SRT Track (Virtualized for 2-hour / 2000+ subs!)
-  const srtItems = state.texts.filter(x => x.isSrt && x.end >= visStart && x.start <= visEnd);
-  document.getElementById('trackSrt').innerHTML = state.texts.some(x => x.isSrt)
-    ? srtItems.map(x => {
-        const sel = state.selected?.id === x.id ? 'selected' : '';
-        return `<div class="tl-clip srt ${sel}" style="left:${pad + x.start*state.pxPerSec}px;width:${Math.max(18,(x.end-x.start)*state.pxPerSec)}px" onclick="selectItem('srt','${x.id}')">${escapeHtml(x.text)}</div>`;
-      }).join('')
-    : `<div class="tl-placeholder">Tap SRT to import subtitles</div>`;
+  // 3. Custom Text Track
+  const hasCustom = state.texts.some(x => !x.isSrt);
+  if (!hasCustom) {
+    document.getElementById('trackText').innerHTML = `<div class="tl-placeholder">Tap T+ to add text</div>`;
+  } else {
+    let html = '';
+    for (let i = 0; i < state.texts.length; i++) {
+      const x = state.texts[i];
+      if (x.isSrt || x.end < visStart || x.start > visEnd) continue;
+      const st = makeBoxStyle(x.start, x.end);
+      if (!st) continue;
+      const sel = state.selected?.id === x.id ? 'selected' : '';
+      html += `<div class="tl-clip text ${sel}" style="${st}" onclick="onClipTap(event,'text','${x.id}')">${escapeHtml(x.text)}</div>`;
+    }
+    document.getElementById('trackText').innerHTML = html;
+  }
 
-  // Logo / Blur Track
-  const visItems = state.visuals.filter(x => x.end >= visStart && x.start <= visEnd);
-  document.getElementById('trackVisual').innerHTML = state.visuals.length
-    ? visItems.map(x => {
-        const sel = state.selected?.id === x.id ? 'selected' : '';
-        const lbl = x.kind === 'blur' ? '🌫 Blur Box' : '🖼 Logo';
-        return `<div class="tl-clip visual ${sel}" style="left:${pad + x.start*state.pxPerSec}px;width:${Math.max(26,(x.end-x.start)*state.pxPerSec)}px" onclick="selectItem('visual','${x.id}')">${lbl}</div>`;
-      }).join('')
-    : `<div class="tl-placeholder">Tap 🖼+ to add Logo / Blur</div>`;
+  // 4. SRT Track (Binary search slice — instant even with 10,000+ SRTs!)
+  const srts = state.srtSorted;
+  if (!srts.length) {
+    document.getElementById('trackSrt').innerHTML = `<div class="tl-placeholder">Tap SRT to import subtitles</div>`;
+  } else {
+    let lo = 0, hi = srts.length - 1, startIdx = srts.length;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (srts[mid].end >= visStart) { startIdx = mid; hi = mid - 1; } else { lo = mid + 1; }
+    }
+    let html = '', rendered = 0;
+    for (let i = Math.max(0, startIdx - 2); i < srts.length && rendered < 90; i++) {
+      const x = srts[i];
+      if (x.start > visEnd) break;
+      if (x.end < visStart) continue;
+      const st = makeBoxStyle(x.start, x.end);
+      if (!st) continue;
+      const sel = state.selected?.id === x.id ? 'selected' : '';
+      html += `<div class="tl-clip srt ${sel}" style="${st}" onclick="onClipTap(event,'srt','${x.id}')">${escapeHtml(x.text)}</div>`;
+      rendered++;
+    }
+    document.getElementById('trackSrt').innerHTML = html;
+  }
 
-  // Video Clips Track
-  let curT = 0;
-  document.getElementById('trackVideo').innerHTML = state.clips.map((c, idx) => {
-    const dur = Math.max(0.1, c.srcEnd - c.srcStart);
-    const left = pad + curT * state.pxPerSec;
-    const width = Math.max(28, dur * state.pxPerSec);
-    curT += dur;
+  // 5. Logo / Blur Track
+  if (!state.visuals.length) {
+    document.getElementById('trackVisual').innerHTML = `<div class="tl-placeholder">Tap 🖼+ to add Logo / Blur</div>`;
+  } else {
+    let html = '';
+    for (let i = 0; i < state.visuals.length; i++) {
+      const x = state.visuals[i];
+      if (x.end < visStart || x.start > visEnd) continue;
+      const st = makeBoxStyle(x.start, x.end);
+      if (!st) continue;
+      const sel = state.selected?.id === x.id ? 'selected' : '';
+      const lbl = x.kind === 'blur' ? '🌫 Blur Box' : '🖼 Logo';
+      html += `<div class="tl-clip visual ${sel}" style="${st}" onclick="onClipTap(event,'visual','${x.id}')">${lbl}</div>`;
+    }
+    document.getElementById('trackVisual').innerHTML = html;
+  }
+
+  // 6. Video Clips Track (Exact Ripple Duration!)
+  let acc = 0, vHtml = '';
+  for (let i = 0; i < state.clips.length; i++) {
+    const c = state.clips[i];
+    const d = Math.max(0.05, c.srcEnd - c.srcStart);
+    const st = makeBoxStyle(acc, acc + d);
+    acc += d;
+    if (!st) continue;
     const sel = state.selected?.id === c.id ? 'selected' : '';
-    return `<div class="tl-clip video ${sel}" style="left:${left}px;width:${width}px" onclick="selectItem('video','${c.id}')">Clip ${idx+1} (${fmtTime(dur)})</div>`;
-  }).join('');
+    vHtml += `<div class="tl-clip video ${sel}" style="${st}" onclick="onClipTap(event,'video','${c.id}')">Clip ${i+1} (${fmtTime(d)})</div>`;
+  }
+  document.getElementById('trackVideo').innerHTML = vHtml;
+}
+
+function onClipTap(e, type, id) {
+  e.stopPropagation();
+  selectItem(type, id);
 }
 
 function selectItem(type, id) {
   state.selected = { type, id };
-  renderTimelineVisible();
+  renderTimeline();
+  drawPreviewOverlays();
   updateSelBoxDOM();
   renderCtxBar();
 }
@@ -1475,20 +1986,21 @@ function renderCtxBar() {
 function extendSelected(edge) {
   const obj = getSelectedObj();
   if (!obj) return;
+  pushHistory();
   if (edge === 'start') obj.start = 0;
-  if (edge === 'end') obj.end = Math.max(state.duration, obj.start + 1);
-  renderTimelineVisible();
+  if (edge === 'end') obj.end = Math.max(getTimelineDuration(), obj.start + 1);
+  if (obj.isSrt) rebuildSrtIndex();
+  renderTimeline();
   drawPreviewOverlays();
   toast(edge === 'start' ? 'Timeline အစထိ ဆွဲပြီးပါပြီ' : 'Timeline အဆုံးထိ ဆွဲပြီးပါပြီ');
 }
 
 function splitSelectedAtPlayhead() {
-  const t = videoEl.currentTime || 0;
+  const t = state.tlTime;
   if (!state.selected) {
-    // Default split video clip at playhead
-    const idx = findClipAtTime(t);
-    if (idx < 0) return toast('Split ဖြတ်ရန် Clip ရွေးပါ');
-    state.selected = { type: 'video', id: state.clips[idx].id };
+    const mapped = tlToSrc(t);
+    if (!state.clips[mapped.clipIdx]) return toast('Split ဖြတ်ရန် Clip ရွေးပါ');
+    state.selected = { type: 'video', id: state.clips[mapped.clipIdx].id };
   }
   if (state.selected.type === 'video') {
     let acc = 0;
@@ -1498,6 +2010,7 @@ function splitSelectedAtPlayhead() {
       acc += d; return false;
     });
     if (idx < 0) return toast('Playhead ကို Clip အလယ်မှာထားပြီး Split နှိပ်ပါ');
+    pushHistory();
     const c = state.clips[idx];
     const cutSrc = c.srcStart + (t - acc);
     const leftC = { id: 'c_' + Date.now() + 'a', srcStart: c.srcStart, srcEnd: cutSrc };
@@ -1511,37 +2024,50 @@ function splitSelectedAtPlayhead() {
     if (idx < 0) return;
     const o = arr[idx];
     if (t <= o.start + 0.1 || t >= o.end - 0.1) return toast('Playhead ကို အလယ်မှာထားပြီး Split နှိပ်ပါ');
-    const copy = { ...o, id: o.id + '_2', start: t };
+    pushHistory();
+    const copy = { ...o, id: o.id + '_' + Date.now(), start: t };
     o.end = t;
     arr.splice(idx + 1, 0, copy);
+    if (o.isSrt) rebuildSrtIndex();
     selectItem(state.selected.type, copy.id);
     toast('၂ ပိုင်းဖြတ်ပြီးပါပြီ');
   }
-  renderTimelineVisible();
-}
-
-function findClipAtTime(t) {
-  let acc = 0;
-  for (let i = 0; i < state.clips.length; i++) {
-    const d = state.clips[i].srcEnd - state.clips[i].srcStart;
-    if (t >= acc && t <= acc + d) return i;
-    acc += d;
-  }
-  return -1;
+  renderTimeline();
 }
 
 function deleteSelected() {
   if (!state.selected) return toast('ဖျက်မည့်အရာကို အရင်ထောက်ပါ');
   if (state.selected.type === 'video') {
     if (state.clips.length <= 1) return toast('နောက်ဆုံး Video Clip ကို ဖျက်၍မရပါ');
-    state.clips = state.clips.filter(c => c.id !== state.selected.id);
-  } else if (state.selected.type === 'visual') {
+    pushHistory();
+    // Calculate where the deleted clip was on timeline so playhead snaps cleanly
+    let delIdx = state.clips.findIndex(c => c.id === state.selected.id);
+    let delStartTl = 0;
+    for (let i = 0; i < delIdx; i++) delStartTl += (state.clips[i].srcEnd - state.clips[i].srcStart);
+    state.clips.splice(delIdx, 1);
+
+    const newDur = getTimelineDuration();
+    // Snap playhead to where the deleted clip began (or new end if back clip deleted!)
+    const targetTl = Math.max(0, Math.min(newDur, delStartTl));
+    state.selected = null;
+    seekVideoToTimeline(targetTl, true);
+    renderTimeline();
+    renderCtxBar();
+    drawPreviewOverlays();
+    updateSelBoxDOM();
+    toast('Clip ဖျက်ပြီး • စုစုပေါင်းကြာချိန်: ' + fmtTime(newDur));
+    return;
+  }
+
+  pushHistory();
+  if (state.selected.type === 'visual') {
     state.visuals = state.visuals.filter(v => v.id !== state.selected.id);
   } else {
     state.texts = state.texts.filter(x => x.id !== state.selected.id);
+    rebuildSrtIndex();
   }
   state.selected = null;
-  renderTimelineVisible();
+  renderTimeline();
   renderCtxBar();
   drawPreviewOverlays();
   updateSelBoxDOM();
@@ -1550,11 +2076,13 @@ function deleteSelected() {
 
 /* ================= TEXT, SRT, FONT, LOGO, BLUR ================= */
 function addCustomText() {
-  const t = videoEl.currentTime || 0;
+  pushHistory();
+  const t = state.tlTime;
+  const dur = Math.max(getTimelineDuration(), 60);
   const item = {
     id: 'txt_' + Date.now(), isSrt: false,
     text: 'AKS Video Studio',
-    start: t, end: Math.min(state.duration || 60, t + 5),
+    start: t, end: Math.min(dur, t + 5),
     x: 50, y: 50, w: 82, size: 30, weight: 800, stroke: 14,
     lh: 1.35, ls: 0, color: '#FFFF00', bg: false,
     fixedBottom: false, max2Lines: false, font: 'system', rot: 0
@@ -1562,15 +2090,13 @@ function addCustomText() {
   state.texts.push(item);
   selectItem('text', item.id);
   openTextStudio();
-  drawPreviewOverlays();
-  updateSelBoxDOM();
 }
 
 function openTextStudio() {
   let obj = getSelectedObj();
   if (!obj || obj.text === undefined) {
-    const t = videoEl.currentTime || 0;
-    obj = state.texts.find(x => t >= x.start && t <= x.end) || state.texts[0];
+    const active = getActiveTextsAt(state.tlTime);
+    obj = active[0] || state.texts[0];
     if (!obj) { addCustomText(); return; }
     selectItem(obj.isSrt ? 'srt' : 'text', obj.id);
   }
@@ -1612,6 +2138,7 @@ function toggleTextBg() {
 function centerSelectedX() {
   const o = getSelectedObj();
   if (!o) return;
+  pushHistory();
   o.x = 50;
   drawPreviewOverlays();
   updateSelBoxDOM();
@@ -1621,8 +2148,10 @@ function centerSelectedX() {
 function applyStyleToAllSrt() {
   const o = getSelectedObj();
   if (!o || o.text === undefined) return;
+  pushHistory();
   let cnt = 0;
-  for (const s of state.texts) {
+  for (let i = 0; i < state.texts.length; i++) {
+    const s = state.texts[i];
     if (!s.isSrt) continue;
     Object.assign(s, {
       x: o.x, y: o.y, w: o.w, size: o.size, weight: o.weight, stroke: o.stroke,
@@ -1632,10 +2161,10 @@ function applyStyleToAllSrt() {
     cnt++;
   }
   drawPreviewOverlays();
+  updateSelBoxDOM();
   toast(`SRT စာတန်း ${cnt} ခုလုံး ပုံစံတူပြောင်းပြီးပါပြီ`);
 }
 
-// Parse SRT Import
 document.getElementById('srtFileIn').addEventListener('change', e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -1643,17 +2172,21 @@ document.getElementById('srtFileIn').addEventListener('change', e => {
   reader.onload = () => {
     const parsed = parseSrt(reader.result || '');
     if (!parsed.length) return toast('SRT ဖိုင်ထဲ စာတန်းမတွေ့ပါ');
+    pushHistory();
     state.texts = state.texts.filter(x => !x.isSrt);
-    parsed.forEach((p, i) => {
+    const stamp = Date.now();
+    for (let i = 0; i < parsed.length; i++) {
+      const p = parsed[i];
       state.texts.push({
-        id: 'srt_' + i + '_' + Date.now(), isSrt: true,
+        id: 'srt_' + i + '_' + stamp, isSrt: true,
         text: p.text, start: p.start, end: p.end,
         x: 50, y: 92, w: 88, size: 22, weight: 800, stroke: 14,
         lh: 1.38, ls: 0, color: '#FFFF00', bg: false,
         fixedBottom: true, max2Lines: true, font: 'system', rot: 0
       });
-    });
-    renderTimelineVisible();
+    }
+    rebuildSrtIndex();
+    renderTimeline();
     drawPreviewOverlays();
     toast(`SRT စာတန်း ${parsed.length} ကြောင်း ထည့်ပြီးပါပြီ`);
   };
@@ -1668,8 +2201,8 @@ function parseSrt(raw) {
     const m = ts.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
     return m ? (+m[1])*3600 + (+m[2])*60 + (+m[3]) + (+m[4])/1000 : 0;
   };
-  for (const b of blocks) {
-    const lines = b.split('\n');
+  for (let i = 0; i < blocks.length; i++) {
+    const lines = blocks[i].split('\n');
     const tIdx = lines.findIndex(l => l.includes('-->'));
     if (tIdx < 0) continue;
     const [a, c] = lines[tIdx].split('-->');
@@ -1679,7 +2212,6 @@ function parseSrt(raw) {
   return out;
 }
 
-// Custom TTF/OTF Font Import (saved natively for Media3 Export!)
 document.getElementById('fontFileIn').addEventListener('change', e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -1695,6 +2227,7 @@ document.getElementById('fontFileIn').addEventListener('change', e => {
       if (isNative()) {
         state.customFontPath = window.AndroidBridge.saveCustomFont(f.name, dataUrl);
       }
+      pushHistory();
       updateSelectedTextProp('font', 'custom');
       toast('Font ထည့်ပြီးပါပြီ: ' + f.name);
     } catch (err) {
@@ -1705,28 +2238,27 @@ document.getElementById('fontFileIn').addEventListener('change', e => {
   e.target.value = '';
 });
 
-// Logo & Blur Box
 function addBlurBox() {
+  pushHistory();
   const item = {
     id: 'blur_' + Date.now(), kind: 'blur',
-    start: 0, end: Math.max(state.duration, 10),
+    start: 0, end: Math.max(getTimelineDuration(), 10),
     x: 50, y: 89, w: 72, h: 12, opacity: 0.92, rot: 0, blurPx: 14, srcBase64: ''
   };
   state.visuals.push(item);
   selectItem('visual', item.id);
-  drawPreviewOverlays();
   toast('Blur Box ထည့်ပြီးပါပြီ (လက်နဲ့ဆွဲချိန်ပါ)');
 }
 
 function addDefaultAksLogo() {
+  pushHistory();
   const item = {
     id: 'logo_' + Date.now(), kind: 'logo',
-    start: 0, end: Math.max(state.duration, 10),
+    start: 0, end: Math.max(getTimelineDuration(), 10),
     x: 85, y: 12, w: 16, h: 9, opacity: 0.94, rot: 0, srcBase64: ''
   };
   state.visuals.push(item);
   selectItem('visual', item.id);
-  drawPreviewOverlays();
   toast('AKS Logo ထည့်ပြီးပါပြီ');
 }
 
@@ -1737,18 +2269,18 @@ document.getElementById('logoFileIn').addEventListener('change', e => {
   reader.onload = () => {
     const img = new Image();
     img.onload = () => {
+      pushHistory();
       const ar = img.width / img.height;
       const wPct = 18;
       const hPct = wPct * (stageBox.clientWidth / stageBox.clientHeight) / ar;
       const item = {
         id: 'logo_' + Date.now(), kind: 'logo',
-        start: 0, end: Math.max(state.duration, 10),
+        start: 0, end: Math.max(getTimelineDuration(), 10),
         x: 84, y: 12, w: wPct, h: Math.min(40, Math.max(6, hPct)),
         opacity: 0.95, rot: 0, srcBase64: reader.result, _img: img
       };
       state.visuals.push(item);
       selectItem('visual', item.id);
-      drawPreviewOverlays();
       toast('PNG Logo ထည့်ပြီးပါပြီ');
     };
     img.src = reader.result;
@@ -1809,8 +2341,8 @@ function getExportDimensions() {
 }
 
 function getEffectiveDuration() {
-  const raw = state.clips.reduce((acc, c) => acc + Math.max(0, c.srcEnd - c.srcStart), 0) || state.duration;
-  const ranged = state.expRange === '10s' ? Math.min(10, raw) : raw;
+  const total = getTimelineDuration();
+  const ranged = state.expRange === '10s' ? Math.min(10, Math.max(0.5, total - state.tlTime)) : total;
   return ranged / (state.speed || 1);
 }
 
@@ -1827,18 +2359,15 @@ function updateExportEstimate() {
 function startHardwareExport() {
   if (!state.videoUri) return toast('ဗီဒီယို မရှိသေးပါ');
 
-  // 1. IMMEDIATELY PAUSE & SILENCE BACKGROUND PREVIEW VIDEO (No auto-play!)
-  videoEl.pause();
-  bgmEl.pause();
-  document.getElementById('playBtn').textContent = '▶';
+  pausePlayback();
   closeSheets();
 
   const { outW, outH } = getExportDimensions();
   const fps = +document.getElementById('expFps').value;
   const bitrateMbps = +document.getElementById('expBit').value;
-  const curT = videoEl.currentTime || 0;
-  const rangeStart = state.expRange === '10s' ? curT : 0;
-  const rangeEnd = state.expRange === '10s' ? Math.min(state.duration, curT + 10) : state.duration;
+  const totalDur = getTimelineDuration();
+  const rangeStart = state.expRange === '10s' ? state.tlTime : 0;
+  const rangeEnd = state.expRange === '10s' ? Math.min(totalDur, state.tlTime + 10) : totalDur;
 
   const jobConfig = {
     videoUri: state.videoUri,
@@ -1853,7 +2382,7 @@ function startHardwareExport() {
     rangeStart, rangeEnd,
     customFontPath: state.customFontPath || '',
     clips: state.clips,
-    texts: state.texts,
+    texts: state.texts.map(t => ({ ...t, _box: undefined })),
     visuals: state.visuals.map(v => ({
       id: v.id, kind: v.kind, start: v.start, end: v.end,
       x: v.x, y: v.y, w: v.w, h: v.h, opacity: v.opacity, rot: v.rot,
@@ -1910,6 +2439,7 @@ function closeExportModal() {
 }
 
 window.onAndroidBack = function() {
+  if (state.isFullscreen) { exitFullscreen(); return; }
   if (document.querySelector('.sheet.open')) { closeSheets(); return; }
   if (document.getElementById('editorScreen').classList.contains('active')) {
     saveAndExitHome();

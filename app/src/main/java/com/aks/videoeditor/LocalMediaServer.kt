@@ -26,7 +26,7 @@ class LocalMediaServer(private val context: Context) {
     fun start() {
         if (running) return
         running = true
-        serverSocket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        serverSocket = ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"))
         executor.execute {
             while (running) {
                 try {
@@ -44,8 +44,6 @@ class LocalMediaServer(private val context: Context) {
         uriMap[id] = uri
         return id
     }
-
-    fun getUriById(id: String): Uri? = uriMap[id]
 
     fun getUrlForId(id: String): String = "http://127.0.0.1:$port/media/$id"
 
@@ -80,6 +78,7 @@ class LocalMediaServer(private val context: Context) {
 
     private fun handleClient(socket: Socket) {
         try {
+            socket.tcpNoDelay = true
             socket.soTimeout = 15000
             val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
             val requestLine = reader.readLine() ?: return
@@ -164,7 +163,7 @@ class LocalMediaServer(private val context: Context) {
 
                 FileInputStream(fd.fileDescriptor).use { fis ->
                     fis.channel.position(start)
-                    val buf = ByteArray(65536)
+                    val buf = ByteArray(262144) // 256KB fast chunk buffer for multi-hour seeks
                     var remaining = contentLength
                     while (remaining > 0 && running) {
                         val toRead = minOf(buf.size.toLong(), remaining).toInt()
@@ -177,7 +176,7 @@ class LocalMediaServer(private val context: Context) {
                 }
             }
         } catch (_: Exception) {
-            // Client disconnected during video scrub (normal)
+            // Normal on seek abort
         } finally {
             try { socket.close() } catch (_: Exception) {}
         }

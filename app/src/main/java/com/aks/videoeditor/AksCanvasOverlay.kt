@@ -8,7 +8,6 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.text.BreakIterator
 import kotlin.math.max
@@ -37,7 +36,7 @@ data class TextOverlayItem(
 
 data class VisualOverlayItem(
     val id: String,
-    val kind: String, // "logo" or "blur"
+    val kind: String,
     val startSec: Double,
     val endSec: Double,
     val x: Float,
@@ -89,7 +88,6 @@ class AksCanvasOverlay(
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        // Convert output timeline time back to source timeline seconds
         val outSec = presentationTimeUs / 1_000_000.0
         val timelineSec = exportStartSec + (outSec * speedFactor)
 
@@ -106,14 +104,12 @@ class AksCanvasOverlay(
         }
         lastRenderKey = key
 
-        // Swap double-buffer so Media3 BitmapOverlay detects a new Bitmap ref & uploads texture cleanly
         val nextBmp = if (currentBmp === bmpA) bmpB else bmpA
         val canvas = if (nextBmp === bmpA) canvasA else canvasB
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
 
         val refScale = outH / 720f
 
-        // 1. Draw Blur Boxes & PNG Logos
         for (v in activeVisuals) {
             val cx = (v.x / 100f) * outW
             val cy = (v.y / 100f) * outH
@@ -126,7 +122,6 @@ class AksCanvasOverlay(
 
             if (v.kind == "blur") {
                 val rect = RectF(-bw / 2f, -bh / 2f, bw / 2f, bh / 2f)
-                // Multi-layer frosted cover box to mask Chinese subtitles cleanly
                 boxPaint.style = Paint.Style.FILL
                 boxPaint.color = Color.argb((v.opacity * 230f).roundToInt().coerceIn(0, 255), 14, 16, 22)
                 canvas.drawRoundRect(rect, 10f * refScale, 10f * refScale, boxPaint)
@@ -138,7 +133,6 @@ class AksCanvasOverlay(
                     canvas.drawBitmap(v.logoBitmap, null, dst, boxPaint)
                     boxPaint.alpha = 255
                 } else {
-                    // Default AKS Badge
                     val rect = RectF(-bw / 2f, -bh / 2f, bw / 2f, bh / 2f)
                     boxPaint.style = Paint.Style.FILL
                     boxPaint.color = Color.argb((v.opacity * 215f).roundToInt().coerceIn(0, 255), 14, 16, 22)
@@ -148,6 +142,7 @@ class AksCanvasOverlay(
                     boxPaint.color = Color.parseColor("#FFFF00")
                     canvas.drawRoundRect(rect, 12f * refScale, 12f * refScale, boxPaint)
                     fillPaint.typeface = Typeface.DEFAULT_BOLD
+                    fillPaint.isFakeBoldText = true
                     fillPaint.textSize = bh * 0.56f
                     fillPaint.color = Color.parseColor("#FFFF00")
                     val fm = fillPaint.fontMetrics
@@ -158,7 +153,6 @@ class AksCanvasOverlay(
             canvas.restore()
         }
 
-        // 2. Draw SRT Subtitles & Custom Texts (Exact WYSIWYG Parity)
         for (t in activeTexts) {
             if (t.text.isBlank()) continue
             drawTextItem(canvas, t, refScale)
@@ -190,16 +184,19 @@ class AksCanvasOverlay(
         val lineHeightPx = fontSizePx * t.lineHeight
 
         val tf = resolveTypeface(t.fontMode, t.weight)
-        fillPaint.typeface = tf; fillPaint.isFakeBoldText = t.weight >= 700
+        fillPaint.typeface = tf
+        fillPaint.isFakeBoldText = t.weight >= 700
         fillPaint.textSize = fontSizePx
         fillPaint.letterSpacing = (t.letterSpace / max(1f, t.size)) * 0.6f
         fillPaint.color = try { Color.parseColor(t.color) } catch (_: Exception) { Color.parseColor("#FFFF00") }
 
-        strokePaint.typeface = tf; strokePaint.isFakeBoldText = t.weight >= 700
+        strokePaint.typeface = tf
+        strokePaint.isFakeBoldText = t.weight >= 700
         strokePaint.textSize = fontSizePx
         strokePaint.letterSpacing = fillPaint.letterSpacing
         strokePaint.color = Color.BLACK
-        strokePaint.strokeWidth = strokePx * 1.65f; strokePaint.setShadowLayer(4f * refScale, 0f, 2f * refScale, Color.argb(215, 0, 0, 0))
+        strokePaint.strokeWidth = strokePx * 1.65f
+        strokePaint.setShadowLayer(4f * refScale, 0f, 2f * refScale, Color.argb(215, 0, 0, 0))
 
         val lines = wrapTextMyanmarSafe(t.text, fillPaint, maxBoxW, if (t.max2Lines) 2 else 0)
         if (lines.isEmpty()) return
@@ -211,11 +208,8 @@ class AksCanvasOverlay(
         canvas.translate(cx, cy)
         canvas.rotate(t.rot)
 
-        // Anchor calculation:
-        // Fixed Bottom Anchor => bottom line stays locked at y=0, upper lines stack upward!
         val fm = fillPaint.fontMetrics
         val baselineOffset = -(fm.ascent + fm.descent) / 2f
-
         val topY = if (t.fixedBottom) -totalH else -totalH / 2f
 
         if (t.bg) {
@@ -288,7 +282,6 @@ class AksCanvasOverlay(
                     if (paint.measureText(word) <= maxW) {
                         cur = word
                     } else {
-                        // Wrap long Myanmar word by ICU grapheme clusters (never splits stacks/vowels)
                         val clusters = segmentGraphemes(word)
                         var part = ""
                         for (g in clusters) {

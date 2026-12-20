@@ -94,7 +94,7 @@ class ExportForegroundService : Service() {
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AKSVideoEditor::ExportWakeLock")
-            wakeLock?.acquire(3 * 60 * 60 * 1000L) // up to 3 hours safe wake lock
+            wakeLock?.acquire(4 * 60 * 60 * 1000L)
         } catch (_: Exception) {}
     }
 
@@ -124,7 +124,8 @@ class ExportForegroundService : Service() {
             val brightness = cfg.optInt("brightness", 100)
             val contrast = cfg.optInt("contrast", 100)
             val saturate = cfg.optInt("saturate", 100)
-            val rangeStartSec = cfg.optDouble("rangeStart", 0.0)
+            // rangeStartSec & rangeEndSec are in EDITED TIMELINE seconds (0 .. totalEditedDuration)
+            val rangeStartSec = cfg.optDouble("rangeStart", 0.0).coerceAtLeast(0.0)
             val rangeEndSec = cfg.optDouble("rangeEnd", 0.0)
             val customFontPath = cfg.optString("customFontPath", "")
             val bgmUriStr = cfg.optString("bgmUri", "")
@@ -138,20 +139,27 @@ class ExportForegroundService : Service() {
             val outFile = File(outDir, "AKS_Video_$stamp.mp4")
             tempOutputFile = outFile
 
-            // Build video clip list (supports Split & Trim!)
+            // Map edited timeline range [rangeStartSec, rangeEndSec] onto each remaining clip's source range
             val editedClips = ArrayList<EditedMediaItem>()
             val clipRanges = ArrayList<Pair<Long, Long>>()
 
             if (clipsArr != null && clipsArr.length() > 0) {
+                var tlCursor = 0.0
                 for (i in 0 until clipsArr.length()) {
                     val c = clipsArr.getJSONObject(i)
                     val cs = c.optDouble("srcStart", 0.0)
                     val ce = c.optDouble("srcEnd", 0.0)
-                    // Intersect with user export range (e.g., Full or 10s Quick Test)
-                    val s = maxOf(cs, rangeStartSec)
-                    val e = if (rangeEndSec > rangeStartSec) minOf(ce, rangeEndSec) else ce
-                    if (e - s > 0.05) {
-                        clipRanges.add(Pair((s * 1000.0).toLong(), (e * 1000.0).toLong()))
+                    val dur = (ce - cs).coerceAtLeast(0.0)
+                    val tlClipStart = tlCursor
+                    val tlClipEnd = tlCursor + dur
+                    tlCursor = tlClipEnd
+
+                    val ovStart = maxOf(tlClipStart, rangeStartSec)
+                    val ovEnd = if (rangeEndSec > rangeStartSec) minOf(tlClipEnd, rangeEndSec) else tlClipEnd
+                    if (ovEnd - ovStart > 0.05) {
+                        val sSrc = cs + (ovStart - tlClipStart)
+                        val eSrc = cs + (ovEnd - tlClipStart)
+                        clipRanges.add(Pair((sSrc * 1000.0).toLong(), (eSrc * 1000.0).toLong()))
                     }
                 }
             }
@@ -161,8 +169,6 @@ class ExportForegroundService : Service() {
                 clipRanges.add(Pair(sMs, eMs))
             }
 
-            // Per-clip effects (speed if != 1.0)
-            val firstClipStartSec = clipRanges.first().first / 1000.0
             for ((sMs, eMs) in clipRanges) {
                 val clipBuilder = MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(sMs)
@@ -194,10 +200,8 @@ class ExportForegroundService : Service() {
                 editedClips.add(emi)
             }
 
-            // Composition-level GPU Video Effects
             val compVideoEffects = ArrayList<Effect>()
 
-            // 1. Mirror (Horizontal Flip)
             if (mirror) {
                 compVideoEffects.add(
                     ScaleAndRotateTransformation.Builder()
@@ -206,7 +210,6 @@ class ExportForegroundService : Service() {
                 )
             }
 
-            // 2. Filters (Contrast, Brightness, Saturation)
             if (contrast != 100) {
                 val cVal = ((contrast - 100) / 100f).coerceIn(-0.85f, 0.85f)
                 compVideoEffects.add(Contrast(cVal))
@@ -222,7 +225,6 @@ class ExportForegroundService : Service() {
                 )
             }
 
-            // 3. Output Aspect Ratio & Resolution
             compVideoEffects.add(
                 androidx.media3.effect.Presentation.createForWidthAndHeight(
                     outW,
@@ -231,18 +233,16 @@ class ExportForegroundService : Service() {
                 )
             )
 
-            // 4. FPS Control (single-clip safe to avoid Media3 multi-stream GL bug #3534)
             if (editedClips.size == 1 && fps in 15..60) {
                 compVideoEffects.add(FrameDropEffect.createDefaultFrameDropEffect(fps.toFloat()))
             }
 
-            // 5. AKS Subtitles, Custom Text, PNG Logo & Blur Box Overlay (Double-Buffered GPU)
             if (texts.isNotEmpty() || visuals.isNotEmpty()) {
                 val overlay = AksCanvasOverlay(
                     context = applicationContext,
                     outW = outW,
                     outH = outH,
-                    exportStartSec = firstClipStartSec,
+                    exportStartSec = rangeStartSec,
                     speedFactor = speed.toDouble(),
                     textItems = texts,
                     visualItems = visuals,
@@ -254,7 +254,6 @@ class ExportForegroundService : Service() {
             val sequences = ArrayList<EditedMediaItemSequence>()
             sequences.add(EditedMediaItemSequence(editedClips))
 
-            // Optional Background Music Sequence
             if (bgmUriStr.isNotEmpty()) {
                 try {
                     val bgmItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.parse(bgmUriStr)))

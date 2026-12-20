@@ -3,25 +3,33 @@ package com.aks.videoeditor
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.webkit.*
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var rootLayout: FrameLayout
     private lateinit var mediaServer: LocalMediaServer
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastCustomFontPath: String = ""
+    private var isImmersiveFullscreen: Boolean = false
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -99,7 +107,6 @@ class MainActivity : AppCompatActivity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    // Sync background export state if returning to app mid-export
                     if (ExportForegroundService.isExporting) {
                         sendExportEvent(
                             ExportForegroundService.currentProgress,
@@ -122,7 +129,12 @@ class MainActivity : AppCompatActivity() {
                         val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
                             type = "*/*"
                         }
-                        val acc = fileChooserParams?.acceptTypes?.joinToString(",") ?: ""; if (!acc.contains("image/")) { intent.type = "*/*"; intent.removeExtra(Intent.EXTRA_MIME_TYPES) }; webFileChooserLauncher.launch(intent)
+                        val acc = fileChooserParams?.acceptTypes?.joinToString(",") ?: ""
+                        if (!acc.contains("image/")) {
+                            intent.type = "*/*"
+                            intent.removeExtra(Intent.EXTRA_MIME_TYPES)
+                        }
+                        webFileChooserLauncher.launch(intent)
                         true
                     } catch (_: Exception) {
                         this@MainActivity.filePathCallback = null
@@ -132,7 +144,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val root = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF0A0B0E.toInt()); addView(webView) }; setContentView(root); androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, ins -> val b = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()); v.setPadding(b.left, b.top, b.right, b.bottom); ins }
+        rootLayout = FrameLayout(this).apply {
+            setBackgroundColor(0xFF0A0B0E.toInt())
+            addView(webView)
+        }
+        setContentView(rootLayout)
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, ins ->
+            if (isImmersiveFullscreen) {
+                v.setPadding(0, 0, 0, 0)
+            } else {
+                val b = ins.getInsets(WindowInsetsCompat.Type.systemBars())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+            }
+            ins
+        }
+
         webView.loadUrl("file:///android_asset/index.html")
 
         ExportForegroundService.progressCallback = { pct, status, done, error, savedPath, sizeMb ->
@@ -146,6 +173,25 @@ class MainActivity : AppCompatActivity() {
                 evalJs("window.onAndroidBack && window.onAndroidBack();")
             }
         })
+    }
+
+    private fun applyFullscreenChrome(enable: Boolean, landscape: Boolean) {
+        isImmersiveFullscreen = enable
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (enable) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            requestedOrientation = if (landscape) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+            rootLayout.setPadding(0, 0, 0, 0)
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            ViewCompat.requestApplyInsets(rootLayout)
+        }
     }
 
     private fun requestRuntimePermissions() {
@@ -204,6 +250,13 @@ class MainActivity : AppCompatActivity() {
         fun pickAudio() {
             runOnUiThread {
                 pickAudioLauncher.launch(arrayOf("audio/*"))
+            }
+        }
+
+        @JavascriptInterface
+        fun setFullscreenMode(enable: Boolean, landscape: Boolean) {
+            runOnUiThread {
+                applyFullscreenChrome(enable, landscape)
             }
         }
 
