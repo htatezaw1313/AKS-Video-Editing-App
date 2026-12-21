@@ -2,197 +2,215 @@ package com.aks.videoeditor
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
-import java.io.BufferedReader
-import java.io.FileInputStream
-import java.io.InputStreamReader
+import java.io.*
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
+import java.net.URLDecoder
 import java.util.concurrent.Executors
 
-class LocalMediaServer(private val context: Context) {
+class LocalMediaServer(
+    private val context: Context,
+    private val projectsRoot: File,
+    private val fontsRoot: File
+) {
     private var serverSocket: ServerSocket? = null
-    private val executor = Executors.newCachedThreadPool()
-    private val uriMap = ConcurrentHashMap<String, Uri>()
-    @Volatile
-    private var running = false
-
-    val port: Int
-        get() = serverSocket?.localPort ?: 0
+    private val pool = Executors.newCachedThreadPool()
+    @Volatile private var running = false
+    var port: Int = 0
+        private set
 
     fun start() {
         if (running) return
+        serverSocket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        port = serverSocket!!.localPort
         running = true
-        serverSocket = ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"))
-        executor.execute {
+        Thread {
             while (running) {
                 try {
                     val client = serverSocket?.accept() ?: break
-                    executor.execute { handleClient(client) }
+                    pool.execute { handleClient(client) }
                 } catch (_: Exception) {
                     if (!running) break
                 }
             }
-        }
-    }
-
-    fun registerUri(uri: Uri): String {
-        val id = UUID.randomUUID().toString().replace("-", "")
-        uriMap[id] = uri
-        return id
-    }
-
-    fun getUrlForId(id: String): String = "http://127.0.0.1:$port/media/$id"
-
-    fun getFileName(uri: Uri): String {
-        var name = "video.mp4"
-        try {
-            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0 && c.moveToFirst()) {
-                    name = c.getString(idx) ?: name
-                }
-            }
-        } catch (_: Exception) {}
-        return name
-    }
-
-    fun getFileSize(uri: Uri): Long {
-        try {
-            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                val idx = c.getColumnIndex(OpenableColumns.SIZE)
-                if (idx >= 0 && c.moveToFirst() && !c.isNull(idx)) {
-                    val s = c.getLong(idx)
-                    if (s > 0) return s
-                }
-            }
-            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
-                if (afd.length > 0) return afd.length
-            }
-        } catch (_: Exception) {}
-        return -1L
-    }
-
-    private fun handleClient(socket: Socket) {
-        try {
-            socket.tcpNoDelay = true
-            socket.soTimeout = 15000
-            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-            val requestLine = reader.readLine() ?: return
-            val parts = requestLine.split(" ")
-            if (parts.size < 2) return
-            val method = parts[0]
-            val path = parts[1].substringBefore("?")
-
-            var rangeHeader: String? = null
-            var line = reader.readLine()
-            while (!line.isNullOrEmpty()) {
-                if (line.startsWith("Range:", ignoreCase = true)) {
-                    rangeHeader = line.substringAfter(":").trim()
-                }
-                line = reader.readLine()
-            }
-
-            if (!path.startsWith("/media/")) {
-                send404(socket)
-                return
-            }
-            val id = path.removePrefix("/media/")
-            val uri = uriMap[id] ?: run {
-                send404(socket)
-                return
-            }
-
-            val mime = context.contentResolver.getType(uri) ?: "video/mp4"
-            val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: run {
-                send404(socket)
-                return
-            }
-
-            pfd.use { fd ->
-                val totalSize = fd.statSize.takeIf { it > 0 } ?: getFileSize(uri)
-                if (totalSize <= 0) {
-                    send404(socket)
-                    return
-                }
-
-                var start = 0L
-                var end = totalSize - 1L
-                var isPartial = false
-
-                if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
-                    val rangeSpec = rangeHeader.removePrefix("bytes=").substringBefore(",")
-                    val dashIdx = rangeSpec.indexOf('-')
-                    if (dashIdx >= 0) {
-                        val sPart = rangeSpec.substring(0, dashIdx).trim()
-                        val ePart = rangeSpec.substring(dashIdx + 1).trim()
-                        if (sPart.isNotEmpty()) {
-                            start = sPart.toLongOrNull() ?: 0L
-                            end = if (ePart.isNotEmpty()) (ePart.toLongOrNull() ?: (totalSize - 1L)) else (totalSize - 1L)
-                        } else if (ePart.isNotEmpty()) {
-                            val suffix = ePart.toLongOrNull() ?: 0L
-                            start = (totalSize - suffix).coerceAtLeast(0L)
-                            end = totalSize - 1L
-                        }
-                        end = end.coerceAtMost(totalSize - 1L)
-                        if (start <= end) isPartial = true
-                    }
-                }
-
-                val contentLength = end - start + 1L
-                val out = socket.getOutputStream()
-                val header = StringBuilder()
-                if (isPartial) {
-                    header.append("HTTP/1.1 206 Partial Content\r\n")
-                    header.append("Content-Range: bytes $start-$end/$totalSize\r\n")
-                } else {
-                    header.append("HTTP/1.1 200 OK\r\n")
-                }
-                header.append("Content-Type: $mime\r\n")
-                header.append("Accept-Ranges: bytes\r\n")
-                header.append("Content-Length: $contentLength\r\n")
-                header.append("Access-Control-Allow-Origin: *\r\n")
-                header.append("Connection: close\r\n\r\n")
-                out.write(header.toString().toByteArray(Charsets.UTF_8))
-                out.flush()
-
-                if (method.equals("HEAD", ignoreCase = true)) return
-
-                FileInputStream(fd.fileDescriptor).use { fis ->
-                    fis.channel.position(start)
-                    val buf = ByteArray(262144) // 256KB fast chunk buffer for multi-hour seeks
-                    var remaining = contentLength
-                    while (remaining > 0 && running) {
-                        val toRead = minOf(buf.size.toLong(), remaining).toInt()
-                        val read = fis.read(buf, 0, toRead)
-                        if (read <= 0) break
-                        out.write(buf, 0, read)
-                        remaining -= read
-                    }
-                    out.flush()
-                }
-            }
-        } catch (_: Exception) {
-            // Normal on seek abort
-        } finally {
-            try { socket.close() } catch (_: Exception) {}
-        }
-    }
-
-    private fun send404(socket: Socket) {
-        try {
-            val resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-            socket.getOutputStream().write(resp.toByteArray())
-            socket.getOutputStream().flush()
-        } catch (_: Exception) {}
+        }.start()
     }
 
     fun stop() {
         running = false
         try { serverSocket?.close() } catch (_: Exception) {}
-        executor.shutdownNow()
+        pool.shutdownNow()
+    }
+
+    private fun handleClient(socket: Socket) {
+        try {
+            socket.soTimeout = 20000
+            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+            val reqLine = reader.readLine() ?: return
+            val parts = reqLine.split(" ")
+            if (parts.size < 2) return
+            val fullTarget = parts[1]
+            val pathOnly = fullTarget.substringBefore("?")
+            val queryStr = fullTarget.substringAfter("?", "")
+
+            var rangeHeader: String? = null
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isEmpty()) break
+                if (line.startsWith("Range:", ignoreCase = true)) {
+                    rangeHeader = line.substringAfter(":").trim()
+                }
+            }
+
+            when {
+                pathOnly == "/content" -> {
+                    val uriParam = parseQueryParam(queryStr, "uri") ?: run {
+                        sendSimple(socket, "400 Bad Request", "Missing uri")
+                        return
+                    }
+                    serveContentUri(socket, Uri.parse(uriParam), rangeHeader)
+                }
+                pathOnly.startsWith("/fonts/") -> {
+                    val fname = URLDecoder.decode(pathOnly.removePrefix("/fonts/"), "UTF-8")
+                    if (fname.contains("..")) { sendSimple(socket, "403 Forbidden", "Forbidden"); return }
+                    serveFile(socket, File(fontsRoot, fname), rangeHeader)
+                }
+                pathOnly.startsWith("/proj/") -> {
+                    val rel = URLDecoder.decode(pathOnly.removePrefix("/proj/"), "UTF-8")
+                    if (rel.contains("..")) { sendSimple(socket, "403 Forbidden", "Forbidden"); return }
+                    serveFile(socket, File(projectsRoot, rel), rangeHeader)
+                }
+                else -> sendSimple(socket, "404 Not Found", "Not Found")
+            }
+        } catch (_: Exception) {
+        } finally {
+            try { socket.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun serveContentUri(socket: Socket, uri: Uri, rangeHeader: String?) {
+        val pfd = try {
+            context.contentResolver.openFileDescriptor(uri, "r")
+        } catch (_: Exception) { null }
+        if (pfd == null) {
+            sendSimple(socket, "404 Not Found", "Cannot open URI")
+            return
+        }
+        pfd.use {
+            val totalLen = it.statSize.coerceAtLeast(0L)
+            val mime = context.contentResolver.getType(uri) ?: "video/mp4"
+            val (start, end, isPartial) = parseRange(rangeHeader, totalLen)
+            val contentLen = if (totalLen > 0) (end - start + 1).coerceAtLeast(0) else -1L
+
+            val os = BufferedOutputStream(socket.getOutputStream(), 131072)
+            val status = if (isPartial && totalLen > 0) "206 Partial Content" else "200 OK"
+            val headers = StringBuilder().apply {
+                append("HTTP/1.1 $status\r\n")
+                append("Content-Type: $mime\r\n")
+                append("Accept-Ranges: bytes\r\n")
+                if (contentLen >= 0) append("Content-Length: $contentLen\r\n")
+                append("Access-Control-Allow-Origin: *\r\n")
+                if (isPartial && totalLen > 0) {
+                    append("Content-Range: bytes $start-$end/$totalLen\r\n")
+                }
+                append("Connection: close\r\n\r\n")
+            }
+            os.write(headers.toString().toByteArray(Charsets.US_ASCII))
+
+            FileInputStream(it.fileDescriptor).use { fis ->
+                if (start > 0) {
+                    fis.channel.position(start)
+                }
+                val buf = ByteArray(131072)
+                var remaining = if (contentLen >= 0) contentLen else Long.MAX_VALUE
+                while (remaining > 0) {
+                    val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    val r = fis.read(buf, 0, toRead)
+                    if (r <= 0) break
+                    os.write(buf, 0, r)
+                    if (contentLen >= 0) remaining -= r
+                }
+            }
+            os.flush()
+        }
+    }
+
+    private fun serveFile(socket: Socket, file: File, rangeHeader: String?) {
+        if (!file.exists() || !file.isFile) {
+            sendSimple(socket, "404 Not Found", "Not Found")
+            return
+        }
+        val totalLen = file.length()
+        val mime = when {
+            file.name.endsWith(".mp4", true) -> "video/mp4"
+            file.name.endsWith(".jpg", true) || file.name.endsWith(".jpeg", true) -> "image/jpeg"
+            file.name.endsWith(".png", true) -> "image/png"
+            file.name.endsWith(".ttf", true) -> "font/ttf"
+            file.name.endsWith(".otf", true) -> "font/otf"
+            else -> "application/octet-stream"
+        }
+        val (start, end, isPartial) = parseRange(rangeHeader, totalLen)
+        val contentLen = (end - start + 1).coerceAtLeast(0)
+        val os = BufferedOutputStream(socket.getOutputStream(), 131072)
+        val status = if (isPartial) "206 Partial Content" else "200 OK"
+        val headers = StringBuilder().apply {
+            append("HTTP/1.1 $status\r\n")
+            append("Content-Type: $mime\r\n")
+            append("Accept-Ranges: bytes\r\n")
+            append("Content-Length: $contentLen\r\n")
+            append("Access-Control-Allow-Origin: *\r\n")
+            if (isPartial) append("Content-Range: bytes $start-$end/$totalLen\r\n")
+            append("Connection: close\r\n\r\n")
+        }
+        os.write(headers.toString().toByteArray(Charsets.US_ASCII))
+
+        RandomAccessFile(file, "r").use { raf ->
+            raf.seek(start)
+            val buf = ByteArray(131072)
+            var remaining = contentLen
+            while (remaining > 0) {
+                val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                val r = raf.read(buf, 0, toRead)
+                if (r <= 0) break
+                os.write(buf, 0, r)
+                remaining -= r
+            }
+        }
+        os.flush()
+    }
+
+    private fun parseRange(rangeHeader: String?, totalLen: Long): Triple<Long, Long, Boolean> {
+        var start = 0L
+        var end = (totalLen - 1).coerceAtLeast(0L)
+        var isPartial = false
+        if (rangeHeader != null && rangeHeader.startsWith("bytes=") && totalLen > 0) {
+            val spec = rangeHeader.removePrefix("bytes=").substringBefore(",")
+            val bounds = spec.split("-")
+            val s = bounds.getOrNull(0)?.trim()?.toLongOrNull()
+            val e = bounds.getOrNull(1)?.trim()?.toLongOrNull()
+            if (s != null) {
+                start = s.coerceIn(0, (totalLen - 1).coerceAtLeast(0))
+                end = (e ?: (totalLen - 1)).coerceIn(start, (totalLen - 1).coerceAtLeast(start))
+                isPartial = true
+            }
+        }
+        return Triple(start, end, isPartial)
+    }
+
+    private fun parseQueryParam(query: String, key: String): String? {
+        for (pair in query.split("&")) {
+            val idx = pair.indexOf('=')
+            if (idx > 0 && pair.substring(0, idx) == key) {
+                return URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
+            }
+        }
+        return null
+    }
+
+    private fun sendSimple(socket: Socket, status: String, body: String) {
+        val resp = "HTTP/1.1 $status\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
+        socket.getOutputStream().write(resp.toByteArray(Charsets.US_ASCII))
+        socket.getOutputStream().flush()
     }
 }
