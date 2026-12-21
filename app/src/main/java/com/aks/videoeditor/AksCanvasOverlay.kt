@@ -214,6 +214,7 @@ class AksCanvasOverlay(
         var glowRadius = 0f
         var tapeBgColor = 0
         var glitch3d = false
+        var redLightning = false
         var forceStroke = false
 
         when (t.effect) {
@@ -222,6 +223,14 @@ class AksCanvasOverlay(
                 outlineColor = Color.BLACK
                 glowColor = Color.parseColor("#FFB800")
                 glowRadius = 18f * refScale
+                forceStroke = true
+            }
+            "red_lightning" -> {
+                fillColor = Color.WHITE
+                outlineColor = Color.parseColor("#0A0A0A")
+                glowColor = Color.BLACK
+                glowRadius = 16f * refScale
+                redLightning = true
                 forceStroke = true
             }
             "red_neon" -> {
@@ -353,6 +362,11 @@ class AksCanvasOverlay(
             val lineCenterY = topY + (i + 0.5f) * lineHeightPx
             val baselineY = lineCenterY + baselineOffset
 
+            if (redLightning) {
+                val lw = max(fontSizePx * 1.4f, fillPaint.measureText(lineStr))
+                drawRedLightningBehind(canvas, lineCenterY, lw, fontSizePx, refScale, i * 131 + lineStr.length * 17)
+            }
+
             if (glitch3d) {
                 val shift = max(2.5f, fontSizePx * 0.065f)
                 glowPaint.clearShadowLayer()
@@ -387,6 +401,85 @@ class AksCanvasOverlay(
         }
 
         canvas.restore()
+    }
+
+    private fun drawRedLightningBehind(
+        canvas: Canvas,
+        centerY: Float,
+        lineW: Float,
+        fontSizePx: Float,
+        refScale: Float,
+        seedInit: Int
+    ) {
+        var seed = (seedInit * 1103515245 + 12345) and 0x7fffffff
+        fun nextRand(): Float {
+            seed = (seed * 1103515245 + 12345) and 0x7fffffff
+            return (seed % 10000) / 10000f
+        }
+
+        // 1. Dark smoky shadow behind line
+        boxPaint.clearShadowLayer()
+        boxPaint.style = Paint.Style.FILL
+        boxPaint.color = Color.argb(175, 0, 0, 0)
+        boxPaint.setShadowLayer(18f * refScale, 0f, 0f, Color.argb(235, 0, 0, 0))
+        val smokeRect = RectF(
+            -lineW * 0.54f,
+            centerY - fontSizePx * 0.56f,
+            lineW * 0.54f,
+            centerY + fontSizePx * 0.56f
+        )
+        canvas.drawRoundRect(smokeRect, fontSizePx * 0.4f, fontSizePx * 0.4f, boxPaint)
+        boxPaint.clearShadowLayer()
+
+        // 2. Jagged crimson-red lightning / crack veins behind text
+        val boltCount = max(3, (lineW / max(1f, fontSizePx * 1.45f)).roundToInt()).coerceAtMost(9)
+        val halfH = fontSizePx * 0.78f
+        val redGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = Color.parseColor("#FF1726")
+            strokeWidth = max(1.8f, 2.3f * refScale)
+            setShadowLayer(9f * refScale, 0f, 0f, Color.parseColor("#FF0018"))
+        }
+        val redCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = Color.parseColor("#FF6B6B")
+            strokeWidth = max(0.8f, 1.0f * refScale)
+        }
+
+        val span = lineW * 0.96f
+        for (b in 0 until boltCount) {
+            val baseX = -span / 2f + (if (boltCount == 1) span / 2f else (b.toFloat() / (boltCount - 1)) * span)
+            var cx = baseX + (nextRand() - 0.5f) * fontSizePx * 0.35f
+            var cy = centerY - halfH * (0.75f + nextRand() * 0.35f)
+            val path = Path()
+            path.moveTo(cx, cy)
+            val segs = 5
+            val stepY = (halfH * 1.85f) / segs
+            for (s in 1..segs) {
+                val nx = cx + (nextRand() - 0.5f) * fontSizePx * 0.55f
+                val ny = cy + stepY * (0.75f + nextRand() * 0.45f)
+                path.lineTo(nx, ny)
+                // Occasional fork branch
+                if (s == 2 || s == 3) {
+                    val branchDir = if (nextRand() > 0.5f) 1f else -1f
+                    val bx = nx + branchDir * fontSizePx * (0.28f + nextRand() * 0.35f)
+                    val by = ny + (nextRand() - 0.3f) * fontSizePx * 0.45f
+                    val fork = Path()
+                    fork.moveTo(nx, ny)
+                    fork.lineTo(bx, by)
+                    canvas.drawPath(fork, redGlowPaint)
+                    canvas.drawPath(fork, redCorePaint)
+                }
+                cx = nx
+                cy = ny
+            }
+            canvas.drawPath(path, redGlowPaint)
+            canvas.drawPath(path, redCorePaint)
+        }
     }
 
     private fun segmentGraphemes(text: String): List<String> {

@@ -445,7 +445,7 @@
   <div class="home-header">
     <div>
       <div class="home-title"><span>AKS</span> Video Editor</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">v2.5 • Hardware GPU • Bg Blur • Font FX</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">v2.5.1 • Hardware GPU • Bg Blur • Font FX</div>
     </div>
     <div class="home-badge">⚡ GPU Studio</div>
   </div>
@@ -886,9 +886,10 @@ const overlayCanvas = document.getElementById('overlayCanvas');
 const ctx = overlayCanvas.getContext('2d');
 
 const FONT_EFFECTS = [
-  { id: 'none',        name: 'None',        sampleStyle: 'color:#FFFF00;text-shadow:0 0 2px #000;' },
-  { id: 'yellow_glow', name: 'Yellow Glow', sampleStyle: 'color:#FFE600;text-shadow:0 0 10px #FFB800, 0 0 3px #000;' },
-  { id: 'red_neon',    name: 'Red Neon',    sampleStyle: 'color:#FFFFFF;text-shadow:0 0 10px #FF0022, 0 0 4px #E60023;' },
+  { id: 'none',          name: 'None',          sampleStyle: 'color:#FFFF00;text-shadow:0 0 2px #000;' },
+  { id: 'red_lightning', name: 'Red Lightning', sampleStyle: 'color:#FFFFFF;background:radial-gradient(circle, rgba(255,20,30,0.45) 0%, rgba(0,0,0,0.92) 72%);text-shadow:0 0 4px #000, 0 0 10px #FF1726;' },
+  { id: 'red_neon',      name: 'Red Neon',      sampleStyle: 'color:#FFFFFF;text-shadow:0 0 10px #FF0022, 0 0 4px #E60023;' },
+  { id: 'yellow_glow',   name: 'Yellow Glow',   sampleStyle: 'color:#FFE600;text-shadow:0 0 10px #FFB800, 0 0 3px #000;' },
   { id: 'cyan_neon',   name: 'Cyan Glow',   sampleStyle: 'color:#FFFFFF;text-shadow:0 0 10px #00E5FF, 0 0 4px #00A8FF;' },
   { id: 'fire',        name: 'Fire',        sampleStyle: 'color:#FF8C00;text-shadow:0 0 10px #FF2A00, 0 0 3px #6B0000;' },
   { id: 'green_neon',  name: 'Green Neon',  sampleStyle: 'color:#39FF7A;text-shadow:0 0 10px #00FF55, 0 0 3px #003B16;' },
@@ -1083,8 +1084,6 @@ function captureSnapshot() {
     bgBlurOn: state.bgBlurOn,
     bgBlurPx: state.bgBlurPx,
     mirror: state.mirror,
-    bgBlurOn: state.bgBlurOn,
-    bgBlurPx: state.bgBlurPx,
     speed: state.speed,
     filters: { ...state.filters },
     tlTime: state.tlTime
@@ -1758,9 +1757,11 @@ function drawPreviewOverlays() {
     let glowBlur = 0;
     let tapeBg = '';
     let glitch3d = false;
+    let redLightning = false;
     let forceStroke = false;
 
-    if (fxId === 'yellow_glow') { fillCol = '#FFE600'; outCol = '#000000'; glowCol = '#FFB800'; glowBlur = 18 * refScale; forceStroke = true; }
+    if (fxId === 'red_lightning') { fillCol = '#FFFFFF'; outCol = '#0A0A0A'; glowCol = '#000000'; glowBlur = 16 * refScale; redLightning = true; forceStroke = true; }
+    else if (fxId === 'yellow_glow') { fillCol = '#FFE600'; outCol = '#000000'; glowCol = '#FFB800'; glowBlur = 18 * refScale; forceStroke = true; }
     else if (fxId === 'red_neon') { fillCol = '#FFFFFF'; outCol = '#E60023'; glowCol = '#FF0022'; glowBlur = 22 * refScale; forceStroke = true; }
     else if (fxId === 'cyan_neon') { fillCol = '#FFFFFF'; outCol = '#00A8FF'; glowCol = '#00E5FF'; glowBlur = 22 * refScale; forceStroke = true; }
     else if (fxId === 'fire') { fillCol = '#FF8C00'; outCol = '#6B0000'; glowCol = '#FF2A00'; glowBlur = 20 * refScale; forceStroke = true; }
@@ -1790,6 +1791,11 @@ function drawPreviewOverlays() {
       const line = lines[i];
       if (!line) continue;
       const ly = topY + (i + 0.5) * lineH;
+
+      if (redLightning) {
+        const lw = Math.max(fontSize * 1.4, ctx.measureText(line).width);
+        drawRedLightningBehindJS(ctx, ly, lw, fontSize, refScale, i * 131 + line.length * 17);
+      }
 
       if (glitch3d) {
         const shift = Math.max(2, fontSize * 0.065);
@@ -1842,6 +1848,66 @@ function drawPreviewOverlays() {
     }
     ctx.restore();
   }
+}
+
+function drawRedLightningBehindJS(c, centerY, lineW, fontSize, refScale, seedInit) {
+  let seed = (seedInit * 1103515245 + 12345) & 0x7fffffff;
+  const nextRand = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return (seed % 10000) / 10000;
+  };
+  c.save();
+  // 1. Dark smoky shadow aura
+  c.fillStyle = 'rgba(0, 0, 0, 0.72)';
+  c.shadowColor = 'rgba(0, 0, 0, 0.95)';
+  c.shadowBlur = 18 * refScale;
+  roundRect(c, -lineW * 0.54, centerY - fontSize * 0.56, lineW * 1.08, fontSize * 1.12, fontSize * 0.4);
+  c.fill();
+  c.shadowBlur = 0;
+
+  // 2. Jagged glowing red lightning veins behind text
+  const boltCount = Math.min(9, Math.max(3, Math.round(lineW / Math.max(1, fontSize * 1.45))));
+  const halfH = fontSize * 0.78;
+  const span = lineW * 0.96;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  for (let b = 0; b < boltCount; b++) {
+    const baseX = -span / 2 + (boltCount === 1 ? span / 2 : (b / (boltCount - 1)) * span);
+    let cx = baseX + (nextRand() - 0.5) * fontSize * 0.35;
+    let cy = centerY - halfH * (0.75 + nextRand() * 0.35);
+    const pts = [[cx, cy]];
+    const forks = [];
+    const segs = 5;
+    const stepY = (halfH * 1.85) / segs;
+    for (let s = 1; s <= segs; s++) {
+      const nx = cx + (nextRand() - 0.5) * fontSize * 0.55;
+      const ny = cy + stepY * (0.75 + nextRand() * 0.45);
+      pts.push([nx, ny]);
+      if (s === 2 || s === 3) {
+        const dir = nextRand() > 0.5 ? 1 : -1;
+        forks.push([nx, ny, nx + dir * fontSize * (0.28 + nextRand() * 0.35), ny + (nextRand() - 0.3) * fontSize * 0.45]);
+      }
+      cx = nx; cy = ny;
+    }
+
+    const strokeBolt = (col, lw, blur) => {
+      c.strokeStyle = col;
+      c.lineWidth = lw;
+      c.shadowColor = blur ? '#FF0018' : 'transparent';
+      c.shadowBlur = blur;
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
+      c.stroke();
+      for (const fk of forks) {
+        c.beginPath(); c.moveTo(fk[0], fk[1]); c.lineTo(fk[2], fk[3]); c.stroke();
+      }
+    };
+    strokeBolt('#FF1726', Math.max(1.8, 2.3 * refScale), 9 * refScale);
+    strokeBolt('#FF6B6B', Math.max(0.8, 1.0 * refScale), 0);
+  }
+  c.restore();
 }
 
 function roundRect(c, x, y, w, h, r) {
@@ -2900,11 +2966,37 @@ function openExportSheet() {
   openSheet('exportSheet');
 }
 
+function getRecommendedBitrate(res, fps) {
+  const fpsMult = fps >= 54 ? 1.4 : (fps >= 42 ? 1.2 : 1.0);
+  let base = 4.5;
+  if (res === '480') base = 2.0;
+  else if (res === '720') base = 4.5;
+  else if (res === '1080') base = 9.0;
+  else if (res === '1440') base = 18.0;
+  else if (res === '2160') base = 32.0;
+  else {
+    const shortEdge = Math.min(state.srcW || 1280, state.srcH || 720);
+    if (shortEdge <= 500) base = 2.2;
+    else if (shortEdge <= 800) base = 4.5;
+    else if (shortEdge <= 1200) base = 9.0;
+    else if (shortEdge <= 1600) base = 18.0;
+    else base = 30.0;
+  }
+  return Math.max(0.5, Math.min(50, Math.round(base * fpsMult * 10) / 10));
+}
+
+function applyBitrateValue(val) {
+  const num = Math.max(0.5, Math.min(50, Math.round(val * 10) / 10));
+  document.getElementById('expBit').value = num;
+  document.getElementById('expBitNum').value = num.toFixed(1);
+}
+
 function setExpRes(res, btn) {
   state.expRes = res;
-  document.getElementById('expResLbl').textContent = res === 'Original' ? 'Original' : res + 'P';
   document.querySelectorAll('#resPills .pill').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
+  const fps = +document.getElementById('expFps').value || 30;
+  applyBitrateValue(getRecommendedBitrate(res, fps));
   updateExportEstimate();
 }
 
@@ -2918,8 +3010,30 @@ function setExpRange(mode) {
 
 function getExportDimensions() {
   const ar = getTargetAspect();
-  let h = state.expRes === 'Original' ? (state.srcH || 720) : Number(state.expRes);
-  let w = Math.round(h * ar);
+  let w, h;
+  if (state.expRes === 'Original') {
+    if (state.ratio === 'Original') {
+      w = state.srcW || 1280;
+      h = state.srcH || 720;
+    } else {
+      const shortSide = Math.max(480, Math.min(state.srcW || 1280, state.srcH || 720));
+      if (ar < 1) { w = shortSide; h = Math.round(w / ar); }
+      else { h = shortSide; w = Math.round(h * ar); }
+    }
+  } else {
+    const targetShort = Number(state.expRes) || 720;
+    if (ar < 1) {
+      // Portrait (e.g., 9:16 -> 720P=720x1280, 1080P=1080x1920, 2K=1440x2560, 4K=2160x3840)
+      w = targetShort;
+      h = Math.round(w / ar);
+    } else {
+      // Landscape / Square (e.g., 16:9 -> 720P=1280x720, 1080P=1920x1080, 4K=3840x2160)
+      h = targetShort;
+      w = Math.round(h * ar);
+    }
+  }
+  w = Math.max(240, Math.round(w));
+  h = Math.max(240, Math.round(h));
   if (w % 2 !== 0) w++;
   if (h % 2 !== 0) h++;
   return { outW: w, outH: h };
@@ -2954,6 +3068,9 @@ function stepBitrate(delta) {
 }
 
 function updateExportEstimate() {
+  const { outW, outH } = getExportDimensions();
+  const resTag = state.expRes === 'Original' ? 'Original' : (state.expRes === '1440' ? '2K' : (state.expRes === '2160' ? '4K' : state.expRes + 'P'));
+  document.getElementById('expResLbl').textContent = `${resTag} (${outW}×${outH})`;
   const fps = +document.getElementById('expFps').value;
   const bit = Math.max(0.5, parseFloat(document.getElementById('expBit').value) || 4.0);
   document.getElementById('expFpsLbl').textContent = fps + ' fps';
@@ -2981,6 +3098,8 @@ function startHardwareExport() {
     bgmUri: state.bgmUri || '',
     outW, outH, fps, bitrateMbps,
     mirror: state.mirror,
+    bgBlurOn: !!state.bgBlurOn,
+    bgBlurPx: state.bgBlurPx || 18,
     speed: state.speed,
     muteOriginal: state.muteOriginal,
     brightness: state.filters.brightness,

@@ -274,6 +274,7 @@ class ExportForegroundService : Service() {
                 .build()
 
             val encoderFactory = DefaultEncoderFactory.Builder(applicationContext)
+                .setEnableFallback(true)
                 .setRequestedVideoEncoderSettings(
                     VideoEncoderSettings.Builder()
                         .setBitrate(bitrateBps)

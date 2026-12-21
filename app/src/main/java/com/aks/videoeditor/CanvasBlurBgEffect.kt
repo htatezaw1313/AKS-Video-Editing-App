@@ -114,14 +114,17 @@ private class CanvasBlurShaderProgram(
                     coverUv.y = (vTex.y - 0.5) * coverH + 0.5;
                 }
 
-                vec2 stepUv = (uBlurPx / max(vec2(1.0), uInSize)) * 0.95;
+                float minDim = min(uInSize.x, uInSize.y);
+                float blurNorm = (uBlurPx / 720.0) * 1.25;
+                vec2 stepUv = vec2(blurNorm * (minDim / max(1.0, uInSize.x)), blurNorm * (minDim / max(1.0, uInSize.y))) * 0.42;
+
                 vec4 sum = vec4(0.0);
                 float totalW = 0.0;
-                for (int dx = -2; dx <= 2; dx++) {
-                    for (int dy = -2; dy <= 2; dy++) {
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dy = -4; dy <= 4; dy++) {
                         float fx = float(dx);
                         float fy = float(dy);
-                        float w = exp(-(fx * fx + fy * fy) / 4.5);
+                        float w = exp(-(fx * fx + fy * fy) / 11.5);
                         vec2 uv = clamp(coverUv + vec2(fx, fy) * stepUv, vec2(0.002), vec2(0.998));
                         sum += texture2D(uTex, uv) * w;
                         totalW += w;
