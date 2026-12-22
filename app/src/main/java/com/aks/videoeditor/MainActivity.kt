@@ -146,6 +146,10 @@ class MainActivity : AppCompatActivity() {
                             ExportForegroundService.currentStatus,
                             false, null, null, null
                         )
+                        if (intent?.getBooleanExtra(ExportForegroundService.EXTRA_PROMPT_CANCEL, false) == true) {
+                            intent.removeExtra(ExportForegroundService.EXTRA_PROMPT_CANCEL)
+                            evalJs("window.askCancelExport && window.askCancelExport();")
+                        }
                     }
                 }
             }
@@ -259,6 +263,15 @@ class MainActivity : AppCompatActivity() {
     private fun evalJs(js: String) {
         runOnUiThread {
             try { webView.evaluateJavascript(js, null) } catch (_: Exception) {}
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(ExportForegroundService.EXTRA_PROMPT_CANCEL, false) && ExportForegroundService.isExporting) {
+            intent.removeExtra(ExportForegroundService.EXTRA_PROMPT_CANCEL)
+            evalJs("window.askCancelExport && window.askCancelExport();")
         }
     }
 

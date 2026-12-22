@@ -263,69 +263,138 @@
   }
   .mini-btn:disabled { opacity: 0.32; }
 
-  /* ZERO-LAG VIRTUAL VIEWPORT TIMELINE */
+  /* ZERO-LAG VIRTUAL VIEWPORT TIMELINE (VN Multi-Lane Stacking + < > Trim Handles!) */
   .tl-area {
-    flex: 1; position: relative; overflow: hidden; display: flex; background: #0D0F14;
+    flex: 1; position: relative; overflow-y: auto; overflow-x: hidden;
+    display: flex; align-items: flex-start; background: #0D0F14;
+    -webkit-overflow-scrolling: touch;
   }
   .tl-left {
     width: 46px; flex-shrink: 0; background: #0F1118; border-right: 1px solid #1F2330;
-    display: flex; flex-direction: column; padding-top: 24px; gap: 6px; align-items: center; z-index: 6;
+    display: flex; flex-direction: column; padding-top: 22px; padding-bottom: 14px;
+    align-items: center; z-index: 6; min-height: 100%;
   }
+  .rail-slot {
+    width: 100%; display: flex; align-items: center; justify-content: center;
+    margin-top: 6px; flex-shrink: 0;
+  }
+  .rail-slot.video-slot { margin-top: 8px; height: 42px; }
   .track-add {
     width: 34px; height: 32px; border-radius: 8px; background: var(--card); border: 1px solid var(--border);
     color: var(--text); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    position: relative;
   }
-  .track-add.srt-btn { color: var(--yellow); border-color: rgba(255,255,0,0.35); }
+  .track-add.srt-btn { color: var(--yellow); border-color: rgba(255,214,10,0.42); }
   .tl-viewport {
-    flex: 1; position: relative; overflow: hidden; touch-action: none;
+    flex: 1; position: relative; overflow: hidden; touch-action: none; min-height: 100%; padding-bottom: 14px;
   }
   .tl-ruler {
-    height: 22px; position: relative; border-bottom: 1px solid #1C202B; overflow: hidden;
+    height: 22px; position: sticky; top: 0; z-index: 7; background: #0A0E1A;
+    border-bottom: 1px solid #1C202B; overflow: hidden;
   }
   .tick {
     position: absolute; top: 4px; font-size: 10px; color: var(--muted);
     font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
   }
   .tl-track {
-    height: 32px; margin-top: 6px; position: relative; background: rgba(255,255,255,0.02); overflow: hidden;
+    height: 32px; margin-top: 6px; position: relative; background: rgba(255,255,255,0.025); overflow: visible;
   }
-  .tl-track.video-track { height: 42px; margin-top: 8px; }
+  .tl-track.video-track { height: 42px; margin-top: 8px; overflow: hidden; }
   .tl-placeholder {
     position: absolute; left: 50%; transform: translateX(12px); top: 8px;
     font-size: 11px; color: #545B6E; pointer-events: none; white-space: nowrap;
   }
   .tl-clip {
-    position: absolute; top: 2px; bottom: 2px; border-radius: 7px;
+    position: absolute; top: 2px; height: 28px; border-radius: 7px;
     padding: 0 7px; font-size: 11px; font-weight: 700; display: flex; align-items: center;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
-    border: 1.5px solid transparent;
+    border: 1.5px solid transparent; box-sizing: border-box;
   }
-  .tl-clip.video { background: linear-gradient(180deg,#252D3F,#1A202D); border-color: #3E4C68; color: #fff; }
-  .tl-clip.srt { background: var(--orange); color: #fff; }
-  .tl-clip.text { background: #0E8A7D; color: #fff; }
+  .tl-clip.video { height: 38px; background: linear-gradient(180deg,#252D3F,#1A202D); border-color: #3E4C68; color: #fff; }
+  .tl-clip.srt { background: linear-gradient(180deg,#C97B12,#A85F0A); color: #fff; border-color: rgba(255,214,10,0.28); }
+  .tl-clip.text { background: linear-gradient(180deg,#0E8F83,#0A6B62); color: #fff; border-color: rgba(0,229,212,0.28); }
   .tl-clip.visual { background: #5B3FD9; color: #fff; }
   .tl-clip.music { background: #1E5BB8; color: #fff; }
-  .tl-clip.selected { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); z-index: 4; }
+  .tl-clip.overlap-warn {
+    border-color: #FF453A !important;
+    box-shadow: inset 0 0 0 1px rgba(255,69,58,0.65);
+  }
+  .tl-clip.selected {
+    border-color: #FFD60A; box-shadow: 0 0 0 1.5px #FFD60A; z-index: 6; overflow: visible;
+    padding: 0 21px;
+  }
+  .tl-clip.text.selected {
+    border-color: #00F0DC; box-shadow: 0 0 0 1.5px #00F0DC;
+  }
+  .tl-clip.visual.selected {
+    border-color: #C4B5FD; box-shadow: 0 0 0 1.5px #C4B5FD;
+  }
+  .clip-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; flex: 1; }
+  /* VN-Style < > Left/Right Trim Handles */
+  .trim-h {
+    position: absolute; top: -1.5px; bottom: -1.5px; width: 19px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 900; line-height: 1; color: #111;
+    background: #FFD60A; z-index: 9; touch-action: none; cursor: ew-resize;
+  }
+  .trim-h.left { left: -1.5px; border-radius: 7px 0 0 7px; }
+  .trim-h.right { right: -1.5px; border-radius: 0 7px 7px 0; }
+  .trim-h::after {
+    content: ""; position: absolute; top: -6px; bottom: -6px; left: -8px; right: -8px;
+  }
+  .tl-clip.text.selected .trim-h { background: #00F0DC; color: #052220; }
+  .tl-clip.visual.selected .trim-h { background: #C4B5FD; color: #190D3B; }
+
   .playhead {
     position: absolute; top: 0; bottom: 0; left: calc(46px + (100% - 46px) / 2);
-    width: 2px; background: #fff; pointer-events: none; z-index: 10;
+    width: 2px; background: #fff; pointer-events: none; z-index: 12;
   }
   .playhead::before {
     content: ""; position: absolute; top: 0; left: -5px; width: 12px; height: 12px;
     border-radius: 50%; background: #fff;
   }
+  #trimHud {
+    position: fixed; left: 50%; bottom: 215px; transform: translateX(-50%);
+    background: rgba(10,16,30,0.95); border: 1.5px solid var(--yellow); color: var(--yellow);
+    padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+    font-variant-numeric: tabular-nums; display: none; z-index: 45; pointer-events: none;
+    white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+  }
+  #overlapBanner {
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 10px; background: rgba(255,69,58,0.16); border-bottom: 1px solid rgba(255,69,58,0.45);
+    font-size: 11px; font-weight: 800; color: #FF9F9A; flex-shrink: 0;
+  }
+  .ov-btn {
+    background: rgba(255,69,58,0.28); border: 1px solid rgba(255,69,58,0.65); color: #fff;
+    border-radius: 8px; padding: 3px 9px; font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .ov-btn.fix { background: rgba(50,215,75,0.2); border-color: rgba(50,215,75,0.6); color: #6BFF8B; }
 
   /* DOCKED VN CONTEXT BAR (Never covers SRT or any timeline track!) */
   #ctxBar {
-    display: none; margin: 0; padding: 5px 8px; flex-shrink: 0;
-    justify-content: space-around; align-items: center;
+    display: none; margin: 0; padding: 5px 6px; flex-shrink: 0;
+    justify-content: space-around; align-items: center; overflow-x: auto; gap: 2px;
     border-bottom: 1px solid rgba(0,0,0,0.35); z-index: 15;
   }
   #ctxBar.yellow { background: #FFD60A; color: #111; }
+  #ctxBar.srt-bar { background: linear-gradient(90deg, #C78916, #B57310); color: #fff; }
   #ctxBar.teal { background: #0E7C74; color: #fff; }
   .ctx-btn {
-    background: transparent; border: none; color: inherit;
-    font-size: 11px; font-weight: 800; padding: 2px 6px; display: flex; flex-direction: row; align-items: center; gap: 4px; cursor: pointer;
+    background: transparent; border: none; color: inherit; white-space: nowrap;
+    font-size: 11px; font-weight: 800; padding: 3px 6px; display: flex; flex-direction: row; align-items: center; gap: 3px; cursor: pointer;
+  }
+
+  /* CANCEL CONFIRM DIALOG */
+  .confirm-bg {
+    position: fixed; inset: 0; background: rgba(4,6,12,0.82); z-index: 95;
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .confirm-bg.open { display: flex; }
+  .confirm-card {
+    width: 100%; max-width: 320px; background: #111A2E;
+    border: 1px solid rgba(255,69,58,0.5); border-radius: 18px; padding: 18px 16px;
+    text-align: center; box-shadow: 0 14px 36px rgba(0,0,0,0.75);
   }
   .tl-clip.compact { padding: 0; border-radius: 3px; border-width: 1px; }
 
@@ -445,7 +514,7 @@
   <div class="home-header">
     <div>
       <div class="home-title"><span>AKS</span> Video Editor</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">v2.5.1 • Hardware GPU • Bg Blur • Font FX</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">v2.6 • VN Trim/Layers • Manual SRT • Safe Cancel</div>
     </div>
     <div class="home-badge">⚡ GPU Studio</div>
   </div>
@@ -529,17 +598,27 @@
     </div>
   </div>
 
+  <!-- SRT OVERLAP WARNING BAR (VN Multi-layer Alert) -->
+  <div id="overlapBanner">
+    <span id="overlapTxt">⚠ SRT 0 ခု ထပ်နေသည်</span>
+    <div style="display:flex;gap:6px;">
+      <button class="ov-btn" onclick="jumpToNextOverlap()">🔎 ရှာမည်</button>
+      <button class="ov-btn fix" onclick="autoFixSrtOverlaps()">✨ ရှင်းမည်</button>
+    </div>
+  </div>
+
   <!-- DOCKED CONTEXT BAR (Never covers tracks) -->
   <div id="ctxBar"></div>
+  <div id="trimHud"></div>
 
   <!-- ZERO-LAG VIRTUAL VIEWPORT TIMELINE -->
   <div class="tl-area" id="tlArea">
-    <div class="tl-left">
-      <button class="track-add" onclick="pickAudioTrack()" title="Add Music">♫+</button>
-      <button class="track-add" onclick="addCustomText()" title="Add Text">T+</button>
-      <button class="track-add srt-btn" onclick="document.getElementById('srtFileIn').click()" title="Import SRT">SRT</button>
-      <button class="track-add" onclick="openSheet('visualSheet')" title="Logo / Blur">🖼+</button>
-      <button class="track-add" onclick="pickVideoForCurrentProject()" title="Video">🎞+</button>
+    <div class="tl-left" id="tlLeft">
+      <div class="rail-slot" id="slotMusic"><button class="track-add" onclick="pickAudioTrack()" title="Add Music">♫+</button></div>
+      <div class="rail-slot" id="slotText"><button class="track-add" onclick="addCustomText()" title="Add Text">T+</button></div>
+      <div class="rail-slot" id="slotSrt"><button class="track-add srt-btn" onclick="openSrtMenuSheet()" title="SRT Menu">SRT</button></div>
+      <div class="rail-slot" id="slotVisual"><button class="track-add" onclick="openSheet('visualSheet')" title="Logo / Blur">🖼+</button></div>
+      <div class="rail-slot video-slot" id="slotVideo"><button class="track-add" onclick="pickVideoForCurrentProject()" title="Video">🎞+</button></div>
     </div>
     <div class="tl-viewport" id="tlViewport">
       <div class="tl-ruler" id="tlRuler"></div>
@@ -549,7 +628,7 @@
       <div class="tl-track" id="trackVisual"></div>
       <div class="tl-track video-track" id="trackVideo"></div>
     </div>
-    <div class="playhead"></div>
+    <div class="playhead" id="tlPlayhead"></div>
   </div>
 
   <!-- BOTTOM TOOLBAR -->
@@ -585,10 +664,15 @@
     <textarea id="txtContent" rows="3" enterkeyhint="enter" placeholder="စာတန်း ရိုက်ထည့်ပါ (Enter နှိပ်ပြီး တစ်ကြောင်းခြားနိုင်သည်)..." oninput="updateSelectedTextProp('text', this.value)"></textarea>
 
     <div class="row">
-      <button class="pill" style="flex:1" onclick="document.getElementById('srtFileIn').click()">📄 .SRT</button>
-      <button class="pill" style="flex:1" onclick="addCustomText()">➕ စာအသစ်</button>
+      <button class="pill" style="flex:1;border-color:rgba(255,159,10,0.6);color:#FFB84D" onclick="addManualSrtAtPlayhead()">➕ SRT ဖြည့်</button>
+      <button class="pill" style="flex:1;border-color:rgba(0,229,212,0.5);color:#5CF7E8" onclick="addCustomText()">➕ Text အသစ်</button>
       <button class="pill" style="border-color:var(--purple);color:#C9B6FF" onclick="openFxSheet()">✨ FX</button>
       <button class="pill" style="border-color:var(--cyan);color:var(--cyan)" onclick="centerSelectedX()">⌖ Center</button>
+    </div>
+    <div class="row">
+      <button class="pill" style="flex:1" onclick="document.getElementById('srtFileIn').click()">📄 Import .SRT</button>
+      <button class="pill" style="flex:1;border-color:rgba(50,215,75,0.5);color:#6BFF8B" onclick="autoFixSrtOverlaps()">✨ ထပ်နေတာရှင်း</button>
+      <button class="pill" style="border-color:rgba(255,214,10,0.5);color:var(--yellow)" onclick="duplicateSelected()">❐ Copy</button>
     </div>
 
     <div class="row">
@@ -866,10 +950,45 @@
   </div>
   <div style="display:flex;gap:10px;width:100%;max-width:310px;" id="expRunningBtns">
     <button class="pill" style="flex:1;padding:12px" onclick="minimizeDuringExport()">⬇ Background ထားမည်</button>
-    <button class="pill" style="flex:1;padding:12px;border-color:var(--danger);color:var(--danger)" onclick="cancelHardwareExport()">✕ Cancel</button>
+    <button class="pill" style="flex:1;padding:12px;border-color:var(--danger);color:var(--danger)" onclick="askCancelExport()">✕ Cancel</button>
   </div>
   <div style="display:none;width:100%;max-width:310px;" id="expDoneBtns">
     <button class="export-btn" style="width:100%;padding:13px;font-size:15px" onclick="closeExportModal()">✓ Back to Editor</button>
+  </div>
+</div>
+
+<!-- ================= CANCEL EXPORT CONFIRMATION DIALOG ================= -->
+<div id="cancelConfirmModal" class="confirm-bg" onclick="if(event.target===this)closeCancelConfirm()">
+  <div class="confirm-card">
+    <div style="font-size:28px;margin-bottom:6px;">⚠️</div>
+    <div style="font-size:16px;font-weight:900;color:#fff;margin-bottom:6px;">Export ဖျက်သိမ်းမလား?</div>
+    <div style="font-size:12.5px;color:var(--muted);line-height:1.5;margin-bottom:16px;">
+      လက်ရှိ Export လုပ်နေတဲ့ ဗီဒီယိုကို တကယ် ဖျက်သိမ်းမှာ သေချာပါသလား?
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button class="pill" style="flex:1;padding:11px;border-color:rgba(0,212,255,0.45);color:var(--cyan)" onclick="closeCancelConfirm()">မလုပ်ပါ</button>
+      <button class="pill" style="flex:1;padding:11px;background:var(--danger);border-color:var(--danger);color:#fff" onclick="confirmCancelExport()">ဖျက်သိမ်းမည်</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SRT QUICK ACTION SHEET ================= -->
+<div id="srtMenuSheet" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title">SRT စာတန်း စီမံရန်</div>
+    <button class="done-btn" onclick="closeSheets()">Close</button>
+  </div>
+  <div class="sheet-body">
+    <button class="hero-btn" style="margin-top:0;margin-bottom:8px" onclick="closeSheets();addManualSrtAtPlayhead()">
+      ➕ Playhead နေရာတွင် SRT စာတန်း ကိုယ်တိုင်ဖြည့်ရေးမည်
+    </button>
+    <div class="row">
+      <button class="pill" style="flex:1;padding:11px" onclick="closeSheets();document.getElementById('srtFileIn').click()">📄 .SRT ဖိုင်အသစ် ထည့်မည်</button>
+      <button class="pill" style="flex:1;padding:11px;border-color:rgba(50,215,75,0.5);color:#6BFF8B" onclick="closeSheets();autoFixSrtOverlaps()">✨ ထပ်နေတာအလိုအလျောက်ရှင်း</button>
+    </div>
+    <div style="font-size:11.5px;color:var(--muted);line-height:1.45;">
+      💡 SRT (သို့) Text ဘားတစ်ခုကို ထောက်လိုက်ရင် ဘယ်/ညာ <b>‹ ›</b> လက်ကိုင်ပေါ်လာပြီး အတိုးအလျော့ စိတ်ကြိုက်ဆွဲညှိနိုင်ပါတယ်။ Timecode ထပ်နေရင် ၂ ထပ် / ၃ ထပ် အလိုအလျောက် ခွဲပြပေးပါမယ်။
+    </div>
   </div>
 </div>
 
@@ -994,8 +1113,106 @@ function tlToSrc(tlT) {
   return { clipIdx: state.clips.length - 1, srcTime: last.srcEnd, tlClipStart: total, tlClipEnd: total };
 }
 
+function assignOverlapLanes(items) {
+  const sorted = items.slice().sort((a, b) => (a.start - b.start) || (a.end - b.end));
+  const laneEnds = [];
+  const overlaps = [];
+  for (let i = 0; i < sorted.length; i++) {
+    sorted[i]._lane = 0;
+    sorted[i]._overlaps = false;
+  }
+  // Detect pairwise overlaps in O(N) on sorted intervals
+  let maxEnd = -1;
+  let maxEndItem = null;
+  for (let i = 0; i < sorted.length; i++) {
+    const it = sorted[i];
+    if (maxEndItem && it.start < maxEnd - 0.015) {
+      it._overlaps = true;
+      maxEndItem._overlaps = true;
+    }
+    if (it.end > maxEnd) {
+      maxEnd = it.end;
+      maxEndItem = it;
+    }
+    // Greedy lane assignment (0, 1, 2, ...)
+    let placed = -1;
+    for (let l = 0; l < laneEnds.length; l++) {
+      if (laneEnds[l] <= it.start + 0.015) {
+        placed = l;
+        laneEnds[l] = it.end;
+        break;
+      }
+    }
+    if (placed < 0) {
+      placed = laneEnds.length;
+      laneEnds.push(it.end);
+    }
+    it._lane = placed;
+    if (placed >= 1) overlaps.push(it);
+  }
+  return { sorted, maxLanes: Math.max(1, laneEnds.length), overlaps };
+}
+
 function rebuildSrtIndex() {
-  state.srtSorted = state.texts.filter(x => x.isSrt).sort((a, b) => a.start - b.start);
+  const srtRes = assignOverlapLanes(state.texts.filter(x => x.isSrt));
+  state.srtSorted = srtRes.sorted;
+  state.srtOverlaps = srtRes.overlaps;
+  const txtRes = assignOverlapLanes(state.texts.filter(x => !x.isSrt));
+  state.customTextSorted = txtRes.sorted;
+  updateOverlapBanner();
+}
+
+function updateOverlapBanner() {
+  const banner = document.getElementById('overlapBanner');
+  if (!banner) return;
+  const ov = state.srtOverlaps || [];
+  if (ov.length > 0) {
+    banner.style.display = 'flex';
+    document.getElementById('overlapTxt').textContent = `⚠ SRT စာတန်း ${ov.length} နေရာ Timecode ထပ်နေသည်`;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+let overlapJumpIdx = 0;
+function jumpToNextOverlap() {
+  const ov = state.srtOverlaps || [];
+  if (!ov.length) return toast('ထပ်နေတဲ့ SRT မရှိတော့ပါ ✓');
+  overlapJumpIdx = overlapJumpIdx % ov.length;
+  const item = ov[overlapJumpIdx++];
+  if (state.pxPerSec < 28) state.pxPerSec = 42;
+  seekVideoToTimeline(item.start + 0.05, true);
+  selectItem('srt', item.id);
+  toast(`⚠ ထပ်နေသော SRT (${overlapJumpIdx}/${ov.length}): ${fmtTime(item.start)}`);
+}
+
+function autoFixSrtOverlaps() {
+  rebuildSrtIndex();
+  const srts = state.srtSorted || [];
+  if (srts.length < 2) return toast('SRT စာတန်း မလုံလောက်ပါ');
+  let fixed = 0;
+  pushHistory();
+  for (let i = 0; i < srts.length - 1; i++) {
+    const cur = srts[i];
+    const nxt = srts[i + 1];
+    if (cur.end > nxt.start - 0.015) {
+      const targetEnd = Math.max(cur.start + 0.12, nxt.start - 0.02);
+      if (targetEnd < cur.end) {
+        cur.end = targetEnd;
+        fixed++;
+      }
+      if (nxt.start < cur.end) {
+        nxt.start = cur.end + 0.01;
+        if (nxt.end < nxt.start + 0.12) nxt.end = nxt.start + 0.25;
+        fixed++;
+      }
+    }
+  }
+  rebuildSrtIndex();
+  renderTimeline();
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  toast(fixed > 0 ? `✨ ထပ်နေသော SRT ${fixed} နေရာ ရှင်းပြီးပါပြီ ✓` : 'ထပ်နေတဲ့ SRT မရှိပါ ✓');
 }
 
 // Fast O(log N) query for active texts at timeline time t (zero lag on 5,000+ SRTs!)
@@ -2151,16 +2368,26 @@ function seekRelative(delta) {
   updateSelBoxDOM();
 }
 
-/* ================= ZERO-LAG VIRTUAL VIEWPORT TIMELINE PAN + PINCH ================= */
+/* ================= ZERO-LAG VIRTUAL VIEWPORT TIMELINE PAN + PINCH + VN < > TRIM ================= */
 let tlDrag = null;
+let tlTrim = null;
 let tlPinch = null;
 let tlInertiaRaf = null;
 let tlVelocity = 0;
+const trimHudEl = document.getElementById('trimHud');
+
+function findTimelineObj(type, id) {
+  if (type === 'visual') return state.visuals.find(v => v.id === id) || null;
+  if (type === 'srt' || type === 'text') return state.texts.find(x => x.id === id) || null;
+  return null;
+}
 
 tlViewport.addEventListener('touchstart', e => {
   cancelAnimationFrame(tlInertiaRaf);
   if (e.touches.length === 2) {
     tlDrag = null;
+    tlTrim = null;
+    if (trimHudEl) trimHudEl.style.display = 'none';
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     tlPinch = { dist0: d, px0: state.pxPerSec };
   }
@@ -2181,6 +2408,51 @@ tlViewport.addEventListener('touchend', e => {
 tlViewport.addEventListener('pointerdown', e => {
   if (tlPinch) return;
   cancelAnimationFrame(tlInertiaRaf);
+
+  // 1. Check VN < > left/right trim handle first!
+  const handleEl = e.target.closest ? e.target.closest('[data-trim]') : null;
+  if (handleEl) {
+    const mode = handleEl.dataset.trim;
+    const type = handleEl.dataset.type;
+    const id = handleEl.dataset.id;
+    const obj = findTimelineObj(type, id);
+    if (obj) {
+      e.stopPropagation();
+      if (!videoEl.paused) pausePlayback();
+      tlTrim = {
+        mode, type, id, obj,
+        startX: e.clientX,
+        initStart: obj.start,
+        initEnd: obj.end,
+        pushed: false
+      };
+      tlViewport.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+
+  // 2. Check horizontal drag on ALREADY-SELECTED SRT/Text/Visual clip body!
+  const selClipEl = e.target.closest ? e.target.closest('.tl-clip.selected[data-move-id]') : null;
+  if (selClipEl) {
+    const type = selClipEl.dataset.moveType;
+    const id = selClipEl.dataset.moveId;
+    const obj = findTimelineObj(type, id);
+    if (obj) {
+      e.stopPropagation();
+      if (!videoEl.paused) pausePlayback();
+      tlTrim = {
+        mode: 'move', type, id, obj,
+        startX: e.clientX,
+        initStart: obj.start,
+        initEnd: obj.end,
+        pushed: false
+      };
+      tlViewport.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+
+  // 3. Normal timeline pan
   tlDrag = {
     startX: e.clientX,
     lastX: e.clientX,
@@ -2193,7 +2465,46 @@ tlViewport.addEventListener('pointerdown', e => {
 });
 
 tlViewport.addEventListener('pointermove', e => {
-  if (!tlDrag || tlPinch) return;
+  if (tlPinch) return;
+
+  // Handle live VN trim or clip horizontal slide
+  if (tlTrim) {
+    const dx = e.clientX - tlTrim.startX;
+    if (!tlTrim.pushed && Math.abs(dx) < 3) return;
+    if (!tlTrim.pushed) {
+      pushHistory();
+      tlTrim.pushed = true;
+    }
+    const dt = dx / Math.max(0.5, state.pxPerSec);
+    const maxDur = Math.max(getTimelineDuration(), tlTrim.initEnd + 10, 10);
+    const o = tlTrim.obj;
+    const minLen = 0.12;
+
+    if (tlTrim.mode === 'left') {
+      o.start = Math.max(0, Math.min(tlTrim.initEnd - minLen, tlTrim.initStart + dt));
+    } else if (tlTrim.mode === 'right') {
+      o.end = Math.min(maxDur, Math.max(tlTrim.initStart + minLen, tlTrim.initEnd + dt));
+    } else if (tlTrim.mode === 'move') {
+      const dur = tlTrim.initEnd - tlTrim.initStart;
+      let ns = Math.max(0, Math.min(maxDur - dur, tlTrim.initStart + dt));
+      o.start = ns;
+      o.end = ns + dur;
+    }
+
+    if (trimHudEl) {
+      const durNow = Math.max(0, o.end - o.start).toFixed(1);
+      const ico = tlTrim.mode === 'move' ? '↔' : '✂';
+      trimHudEl.textContent = `${ico} ${fmtTime(o.start)} → ${fmtTime(o.end)} (${durNow}s)`;
+      trimHudEl.style.display = 'block';
+    }
+    rebuildSrtIndex();
+    renderTimeline();
+    drawPreviewOverlays();
+    updateSelBoxDOM();
+    return;
+  }
+
+  if (!tlDrag) return;
   const dx = e.clientX - tlDrag.startX;
   if (Math.abs(dx) > 4) tlDrag.moved = true;
   if (!tlDrag.moved) return;
@@ -2213,7 +2524,19 @@ tlViewport.addEventListener('pointermove', e => {
   updateSelBoxDOM();
 });
 
-tlViewport.addEventListener('pointerup', () => {
+function finishTlPointer() {
+  if (tlTrim) {
+    const wasMoved = tlTrim.pushed;
+    tlTrim = null;
+    if (trimHudEl) trimHudEl.style.display = 'none';
+    if (wasMoved) {
+      rebuildSrtIndex();
+      renderTimeline();
+      drawPreviewOverlays();
+      updateSelBoxDOM();
+    }
+    return;
+  }
   if (!tlDrag) return;
   const moved = tlDrag.moved;
   tlDrag = null;
@@ -2236,7 +2559,9 @@ tlViewport.addEventListener('pointerup', () => {
       seekVideoToTimeline(state.tlTime, true);
     }
   }
-});
+}
+tlViewport.addEventListener('pointerup', finishTlPointer);
+tlViewport.addEventListener('pointercancel', finishTlPointer);
 
 function zoomTimeline(factor) {
   state.pxPerSec = Math.max(0.5, Math.min(180, state.pxPerSec * factor));
@@ -2286,32 +2611,59 @@ function renderTimeline() {
     document.getElementById('trackMusic').innerHTML = '';
   }
 
-  // 3. Custom Text Track (Clean — no floating placeholder text!)
-  let tHtml = '';
-  for (let i = 0; i < state.texts.length; i++) {
-    const x = state.texts[i];
-    if (x.isSrt || x.end < visStart || x.start > visEnd) continue;
-    const st = makeBoxStyle(x.start, x.end);
-    if (!st) continue;
-    const sel = state.selected?.id === x.id ? 'selected' : '';
-    tHtml += `<div class="tl-clip text ${sel}" style="${st}" onclick="onClipTap(event,'text','${x.id}')">${escapeHtml(x.text)}</div>`;
-  }
-  document.getElementById('trackText').innerHTML = tHtml;
+  const LANE_STEP = 31;
+  const renderTrimHandles = (type, id) =>
+    `<span class="trim-h left" data-trim="left" data-type="${type}" data-id="${id}">‹</span>` +
+    `<span class="trim-h right" data-trim="right" data-type="${type}" data-id="${id}">›</span>`;
 
-  // 4. SRT Track (Full-width VN bars — NEVER cuts off on right side when zoomed out!)
+  // 3. Custom Text Track (Multi-row VN stacking + < > Trim Handles!)
+  const customTxts = state.customTextSorted || state.texts.filter(x => !x.isSrt);
+  let tHtml = '';
+  let maxTextLane = 0;
+  for (let i = 0; i < customTxts.length; i++) {
+    const x = customTxts[i];
+    if (x.end < visStart || x.start > visEnd) continue;
+    const rawL = timeToX(x.start);
+    const rawR = timeToX(x.end);
+    const cL = Math.max(-8, rawL);
+    const cR = Math.min(vw + 8, rawR);
+    if (cR <= -8 || cL >= vw + 8) continue;
+    const isSel = state.selected?.id === x.id;
+    const wPx = Math.max(isSel ? 54 : 14, cR - cL);
+    const lane = Math.min(5, x._lane || 0);
+    if (lane > maxTextLane) maxTextLane = lane;
+    const topPx = lane * LANE_STEP + 2;
+    const sel = isSel ? 'selected' : '';
+    const warn = x._overlaps ? 'overlap-warn' : '';
+    const moveAttrs = isSel ? `data-move-type="text" data-move-id="${x.id}"` : '';
+    const handles = isSel ? renderTrimHandles('text', x.id) : '';
+    const txtDisp = escapeHtml((x.text || '').replace(/\n/g, ' '));
+    tHtml += `<div class="tl-clip text ${sel} ${warn}" ${moveAttrs} style="left:${cL.toFixed(1)}px;width:${wPx.toFixed(1)}px;top:${topPx}px" onclick="onClipTap(event,'text','${x.id}')">${handles}<span class="clip-txt">${txtDisp}</span></div>`;
+  }
+  const trackTextEl = document.getElementById('trackText');
+  const textTrackH = (maxTextLane + 1) * LANE_STEP + 1;
+  trackTextEl.style.height = Math.max(32, textTrackH) + 'px';
+  trackTextEl.innerHTML = tHtml;
+
+  // 4. SRT Track (VN 2-Layer / 3-Layer+ Overlap Stacking + < > Trim Handles!)
   const srts = state.srtSorted;
+  const trackSrtEl = document.getElementById('trackSrt');
+  let maxSrtLane = 0;
   if (!srts.length) {
-    document.getElementById('trackSrt').innerHTML = '';
+    trackSrtEl.style.height = '32px';
+    trackSrtEl.innerHTML = '';
   } else {
     let lo = 0, hi = srts.length - 1, startIdx = srts.length;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       if (srts[mid].end >= visStart) { startIdx = mid; hi = mid - 1; } else { lo = mid + 1; }
     }
+    // Step back slightly so earlier long overlapping SRTs aren't missed
+    const scanStart = Math.max(0, startIdx - 6);
     let sHtml = '';
-    let lastDrawnR = -9999;
+    const lastDrawnRByLane = {};
     const denseMode = px < 8;
-    for (let i = Math.max(0, startIdx - 1); i < srts.length; i++) {
+    for (let i = scanStart; i < srts.length; i++) {
       const x = srts[i];
       if (x.start > visEnd) break;
       if (x.end < visStart) continue;
@@ -2320,31 +2672,55 @@ function renderTimeline() {
       const cL = Math.max(-4, rawL);
       const cR = Math.min(vw + 4, rawR);
       if (cR <= -4 || cL >= vw + 4) continue;
-      const wPx = Math.max(2, cR - cL);
       const isSel = state.selected?.id === x.id;
-      // In ultra-zoomed-out view, skip sub-pixel duplicates so 10h SRTs stay 60fps across full screen
-      if (denseMode && !isSel && cL < lastDrawnR + 1.5 && cR <= lastDrawnR + 2.5) continue;
-      lastDrawnR = Math.max(lastDrawnR, cL + wPx);
+      const wPx = Math.max(isSel ? 54 : 2, cR - cL);
+      const lane = Math.min(5, x._lane || 0);
+      if (lane > maxSrtLane) maxSrtLane = lane;
+      const lastR = lastDrawnRByLane[lane] ?? -9999;
+      if (denseMode && !isSel && !x._overlaps && cL < lastR + 1.5 && cR <= lastR + 2.5) continue;
+      lastDrawnRByLane[lane] = Math.max(lastR, cL + wPx);
+      const topPx = lane * LANE_STEP + 2;
       const sel = isSel ? 'selected' : '';
-      const compact = wPx < 24 ? 'compact' : '';
-      const lbl = wPx >= 24 ? escapeHtml(x.text) : '';
-      sHtml += `<div class="tl-clip srt ${compact} ${sel}" style="left:${cL.toFixed(1)}px;width:${wPx.toFixed(1)}px" onclick="onClipTap(event,'srt','${x.id}')">${lbl}</div>`;
+      const warn = x._overlaps ? 'overlap-warn' : '';
+      const compact = (!isSel && wPx < 24) ? 'compact' : '';
+      const prefix = (x._overlaps && wPx >= 36) ? '⚠ ' : '';
+      const lbl = (isSel || wPx >= 24) ? (prefix + escapeHtml((x.text || '').replace(/\n/g, ' '))) : '';
+      const moveAttrs = isSel ? `data-move-type="srt" data-move-id="${x.id}"` : '';
+      const handles = isSel ? renderTrimHandles('srt', x.id) : '';
+      sHtml += `<div class="tl-clip srt ${compact} ${sel} ${warn}" ${moveAttrs} style="left:${cL.toFixed(1)}px;width:${wPx.toFixed(1)}px;top:${topPx}px" onclick="onClipTap(event,'srt','${x.id}')">${handles}<span class="clip-txt">${lbl}</span></div>`;
     }
-    document.getElementById('trackSrt').innerHTML = sHtml;
+    const srtTrackH = (maxSrtLane + 1) * LANE_STEP + 1;
+    trackSrtEl.style.height = Math.max(32, srtTrackH) + 'px';
+    trackSrtEl.innerHTML = sHtml;
   }
 
-  // 5. Logo / Blur Track (Clean — no floating placeholder text!)
+  // 5. Logo / Blur Track (with < > Trim Handles!)
   let vVisHtml = '';
   for (let i = 0; i < state.visuals.length; i++) {
     const x = state.visuals[i];
     if (x.end < visStart || x.start > visEnd) continue;
-    const st = makeBoxStyle(x.start, x.end);
-    if (!st) continue;
-    const sel = state.selected?.id === x.id ? 'selected' : '';
+    const rawL = timeToX(x.start);
+    const rawR = timeToX(x.end);
+    const cL = Math.max(-8, rawL);
+    const cR = Math.min(vw + 8, rawR);
+    if (cR <= -8 || cL >= vw + 8) continue;
+    const isSel = state.selected?.id === x.id;
+    const wPx = Math.max(isSel ? 54 : 14, cR - cL);
+    const sel = isSel ? 'selected' : '';
     const lbl = x.kind === 'blur' ? '🌫 Blur Box' : '🖼 Logo';
-    vVisHtml += `<div class="tl-clip visual ${sel}" style="${st}" onclick="onClipTap(event,'visual','${x.id}')">${lbl}</div>`;
+    const moveAttrs = isSel ? `data-move-type="visual" data-move-id="${x.id}"` : '';
+    const handles = isSel ? renderTrimHandles('visual', x.id) : '';
+    vVisHtml += `<div class="tl-clip visual ${sel}" ${moveAttrs} style="left:${cL.toFixed(1)}px;width:${wPx.toFixed(1)}px" onclick="onClipTap(event,'visual','${x.id}')">${handles}<span class="clip-txt">${lbl}</span></div>`;
   }
   document.getElementById('trackVisual').innerHTML = vVisHtml;
+
+  // Sync left rail slot heights & playhead height with expanded multi-layer tracks
+  const slotText = document.getElementById('slotText');
+  const slotSrt = document.getElementById('slotSrt');
+  if (slotText) slotText.style.height = trackTextEl.style.height;
+  if (slotSrt) slotSrt.style.height = trackSrtEl.style.height;
+  const ph = document.getElementById('tlPlayhead');
+  if (ph) ph.style.height = Math.max(tlViewport.scrollHeight, document.getElementById('tlArea').clientHeight) + 'px';
 
   // 6. Video Clips Track (Exact Ripple Duration!)
   let acc = 0, vHtml = '';
@@ -2385,16 +2761,109 @@ function renderCtxBar() {
       <button class="ctx-btn" onclick="openSheet('speedSheet')">⚡<span>Speed</span></button>
       <button class="ctx-btn" onclick="deleteSelected()">🗑<span>Delete</span></button>
     `;
+  } else if (state.selected.type === 'srt') {
+    bar.className = 'srt-bar';
+    bar.innerHTML = `
+      <button class="ctx-btn" onclick="openTextStudio()">✎<span>Edit</span></button>
+      <button class="ctx-btn" onclick="addManualSrtAtPlayhead()">➕<span>+SRT</span></button>
+      <button class="ctx-btn" onclick="duplicateSelected()">❐<span>Copy</span></button>
+      <button class="ctx-btn" onclick="splitSelectedAtPlayhead()">✂<span>Split</span></button>
+      <button class="ctx-btn" onclick="deleteSelected()">🗑<span>Delete</span></button>
+    `;
   } else {
     bar.className = 'teal';
     bar.innerHTML = `
-      <button class="ctx-btn" onclick="extendSelected('start')">⇤<span>To Start</span></button>
-      <button class="ctx-btn" onclick="extendSelected('end')">⇥<span>To End</span></button>
-      <button class="ctx-btn" onclick="splitSelectedAtPlayhead()">✂<span>Split</span></button>
       <button class="ctx-btn" onclick="state.selected.type==='visual'?openSheet('visualSheet'):openTextStudio()">✎<span>Edit</span></button>
+      <button class="ctx-btn" onclick="duplicateSelected()">❐<span>Copy</span></button>
+      <button class="ctx-btn" onclick="extendSelected('start')">⇤<span>Start</span></button>
+      <button class="ctx-btn" onclick="extendSelected('end')">⇥<span>End</span></button>
+      <button class="ctx-btn" onclick="splitSelectedAtPlayhead()">✂<span>Split</span></button>
       <button class="ctx-btn" onclick="deleteSelected()">🗑<span>Delete</span></button>
     `;
   }
+}
+
+function duplicateSelected() {
+  const obj = getSelectedObj();
+  if (!obj) return toast('Copy လုပ်မည့် စာတန်း/အရာကို အရင်ထောက်ပါ');
+  pushHistory();
+  const dur = Math.max(0.4, (obj.end || 0) - (obj.start || 0));
+  const maxDur = Math.max(getTimelineDuration(), (obj.end || 0) + dur + 1);
+  let newStart = Math.min(maxDur - 0.2, (obj.end || state.tlTime) + 0.05);
+  let newEnd = Math.min(maxDur, newStart + dur);
+  if (newEnd - newStart < 0.2) {
+    newStart = Math.max(0, state.tlTime);
+    newEnd = Math.min(maxDur, newStart + dur);
+  }
+  const copy = { ...obj, id: (obj.isSrt ? 'srt_dup_' : (obj.kind ? 'vis_dup_' : 'txt_dup_')) + Date.now(), start: newStart, end: newEnd };
+  delete copy._box;
+  if (state.selected.type === 'visual') {
+    state.visuals.push(copy);
+  } else {
+    state.texts.push(copy);
+    rebuildSrtIndex();
+  }
+  selectItem(state.selected.type, copy.id);
+  toast('❐ Duplicate (ကူးယူ) ပြီးပါပြီ');
+}
+
+function openSrtMenuSheet() {
+  openSheet('srtMenuSheet');
+}
+
+function addManualSrtAtPlayhead() {
+  pushHistory();
+  const t = state.tlTime;
+  const maxDur = Math.max(getTimelineDuration(), t + 10, 60);
+  // Inherit exact style/position/font/effect from existing SRT if available!
+  const refSrt = (state.selected?.type === 'srt' ? getSelectedObj() : null)
+    || state.srtSorted?.[0]
+    || state.texts.find(x => x.isSrt);
+
+  // Pick a clean default end time that avoids colliding with the next SRT when possible
+  let defaultEnd = Math.min(maxDur, t + 2.5);
+  const srts = state.srtSorted || [];
+  for (let i = 0; i < srts.length; i++) {
+    if (srts[i].start > t + 0.35 && srts[i].start < defaultEnd) {
+      defaultEnd = Math.max(t + 0.3, srts[i].start - 0.03);
+      break;
+    }
+  }
+
+  const item = {
+    id: 'srt_man_' + Date.now(),
+    isSrt: true,
+    text: 'စာတန်းအသစ်',
+    start: t,
+    end: defaultEnd,
+    x: refSrt ? refSrt.x : 50,
+    y: refSrt ? refSrt.y : 92,
+    w: refSrt ? refSrt.w : 88,
+    size: refSrt ? refSrt.size : 22,
+    weight: refSrt ? refSrt.weight : 500,
+    bold: refSrt && refSrt.bold !== undefined ? refSrt.bold : 0.8,
+    stroke: refSrt ? refSrt.stroke : 14,
+    lh: refSrt ? refSrt.lh : 1.38,
+    ls: refSrt ? refSrt.ls : 0,
+    color: refSrt ? refSrt.color : '#FFFF00',
+    bg: refSrt ? !!refSrt.bg : false,
+    fixedBottom: refSrt ? !!refSrt.fixedBottom : true,
+    max2Lines: refSrt ? !!refSrt.max2Lines : true,
+    font: refSrt ? refSrt.font : 'system',
+    fontPath: refSrt ? (refSrt.fontPath || '') : '',
+    fontCssName: refSrt ? (refSrt.fontCssName || '') : '',
+    effect: refSrt ? (refSrt.effect || 'none') : 'none',
+    rot: refSrt ? (refSrt.rot || 0) : 0
+  };
+  state.texts.push(item);
+  rebuildSrtIndex();
+  selectItem('srt', item.id);
+  openTextStudio();
+  setTimeout(() => {
+    const ta = document.getElementById('txtContent');
+    if (ta) { ta.focus(); ta.select(); }
+  }, 120);
+  toast('➕ SRT စာတန်းအသစ် ထည့်ပြီး — စာရိုက်ပြီး ‹ › နဲ့ အချိန်ညှိနိုင်ပါတယ်');
 }
 
 function extendSelected(edge) {
@@ -2403,7 +2872,7 @@ function extendSelected(edge) {
   pushHistory();
   if (edge === 'start') obj.start = 0;
   if (edge === 'end') obj.end = Math.max(getTimelineDuration(), obj.start + 1);
-  if (obj.isSrt) rebuildSrtIndex();
+  rebuildSrtIndex();
   renderTimeline();
   drawPreviewOverlays();
   toast(edge === 'start' ? 'Timeline အစထိ ဆွဲပြီးပါပြီ' : 'Timeline အဆုံးထိ ဆွဲပြီးပါပြီ');
@@ -2442,7 +2911,7 @@ function splitSelectedAtPlayhead() {
     const copy = { ...o, id: o.id + '_' + Date.now(), start: t };
     o.end = t;
     arr.splice(idx + 1, 0, copy);
-    if (o.isSrt) rebuildSrtIndex();
+    rebuildSrtIndex();
     selectItem(state.selected.type, copy.id);
     toast('၂ ပိုင်းဖြတ်ပြီးပါပြီ');
   }
@@ -2584,6 +3053,7 @@ function addCustomText() {
     fixedBottom: false, max2Lines: false, font: 'system', effect: 'none', rot: 0
   };
   state.texts.push(item);
+  rebuildSrtIndex();
   selectItem('text', item.id);
   openTextStudio();
 }
@@ -3132,6 +3602,29 @@ function startHardwareExport() {
   }
 }
 
+function playSuccessChimeWeb() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ac = new AudioCtx();
+    const notes = [587.33, 880.0];
+    notes.forEach((freq, idx) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t0 = ac.currentTime + idx * 0.14;
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.36);
+    });
+  } catch (_) {}
+}
+
 window.onNativeExportEvent = function(jsonStr) {
   const ev = JSON.parse(jsonStr);
   document.getElementById('expPctTxt').textContent = (ev.pct || 0) + '%';
@@ -3139,14 +3632,16 @@ window.onNativeExportEvent = function(jsonStr) {
 
   if (ev.done) {
     state.isExporting = false;
+    closeCancelConfirm();
     document.getElementById('aksRing').style.animationPlayState = 'paused';
     document.getElementById('expRunningBtns').style.display = 'none';
     document.getElementById('expDoneBtns').style.display = 'block';
     if (ev.error) {
       document.getElementById('expStatusTitle').textContent = ev.error === 'CANCELLED' ? 'Export ပယ်ဖျက်ပြီး' : 'Export Error';
     } else {
-      document.getElementById('expStatusTitle').textContent = '✅ Export Complete (' + (ev.sizeMb || '') + ')';
+      document.getElementById('expStatusTitle').textContent = '✅ Export 100% Complete (' + (ev.sizeMb || '') + ')';
       document.getElementById('expStatusSub').textContent = 'ဖုန်း Gallery ထဲတန်းသိမ်းပြီးပါပြီ:\n' + (ev.savedPath || 'Movies/AKS_Videos');
+      playSuccessChimeWeb();
     }
   }
 };
@@ -3155,16 +3650,39 @@ function minimizeDuringExport() {
   if (isNative()) window.AndroidBridge.minimizeApp();
 }
 
-function cancelHardwareExport() {
+window.askCancelExport = function() {
+  if (!state.isExporting) { closeExportModal(); return; }
+  document.getElementById('cancelConfirmModal').classList.add('open');
+};
+
+function closeCancelConfirm() {
+  document.getElementById('cancelConfirmModal').classList.remove('open');
+}
+
+function confirmCancelExport() {
+  closeCancelConfirm();
   if (isNative()) window.AndroidBridge.cancelNativeExport();
-  else closeExportModal();
+  else {
+    state.isExporting = false;
+    closeExportModal();
+  }
 }
 
 function closeExportModal() {
+  closeCancelConfirm();
   document.getElementById('exportModal').classList.remove('open');
 }
 
 window.onAndroidBack = function() {
+  if (document.getElementById('cancelConfirmModal').classList.contains('open')) {
+    closeCancelConfirm();
+    return;
+  }
+  if (document.getElementById('exportModal').classList.contains('open')) {
+    if (state.isExporting) askCancelExport();
+    else closeExportModal();
+    return;
+  }
   if (state.isFullscreen) { exitFullscreen(); return; }
   if (document.querySelector('.sheet.open')) { closeSheets(); return; }
   if (document.getElementById('editorScreen').classList.contains('active')) {

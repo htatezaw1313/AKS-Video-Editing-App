@@ -5,7 +5,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaScannerConnection
+import android.media.RingtoneManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.*
 import android.provider.MediaStore
@@ -32,11 +36,13 @@ class ExportForegroundService : Service() {
 
     companion object {
         const val CHANNEL_ID = "aks_video_export_channel"
+        const val DONE_CHANNEL_ID = "aks_video_export_done_v2"
         const val NOTIF_ID = 7701
         const val NOTIF_COMPLETE_ID = 7702
         const val ACTION_START = "com.aks.videoeditor.ACTION_START_EXPORT"
         const val ACTION_CANCEL = "com.aks.videoeditor.ACTION_CANCEL_EXPORT"
         const val EXTRA_CONFIG_PATH = "config_path"
+        const val EXTRA_PROMPT_CANCEL = "prompt_cancel_export"
 
         @Volatile
         var isExporting = false
@@ -302,6 +308,7 @@ class ExportForegroundService : Service() {
                         currentProgress = 100
                         currentStatus = "Gallery ထဲသို့ သိမ်းပြီးပါပြီ ($sizeMb)"
                         releaseWakeLock()
+                        playExportCompleteAlert()
                         showCompleteNotification(savedResult.first, savedResult.second, sizeMb)
                         progressCallback?.invoke(100, currentStatus, true, null, savedResult.first, sizeMb)
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -435,6 +442,52 @@ class ExportForegroundService : Service() {
         }
     }
 
+    private fun playExportCompleteAlert() {
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            if (uri != null) {
+                val ringtone = RingtoneManager.getRingtone(applicationContext, uri)
+                if (ringtone != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        ringtone.audioAttributes = AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    }
+                    ringtone.play()
+                }
+            } else {
+                val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90)
+                tg.startTone(ToneGenerator.TONE_PROP_ACK, 380)
+                mainHandler.postDelayed({ try { tg.release() } catch (_: Exception) {} }, 600)
+            }
+        } catch (_: Exception) {
+            try {
+                val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90)
+                tg.startTone(ToneGenerator.TONE_PROP_ACK, 380)
+                mainHandler.postDelayed({ try { tg.release() } catch (_: Exception) {} }, 600)
+            } catch (_: Exception) {}
+        }
+
+        try {
+            val pattern = longArrayOf(0, 220, 120, 260)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                vm.defaultVibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
+            } else {
+                @Suppress("DEPRECATION")
+                val vib = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vib.vibrate(VibrationEffect.createWaveform(pattern, -1))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vib.vibrate(pattern, -1)
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -448,11 +501,21 @@ class ExportForegroundService : Service() {
             }
             nm.createNotificationChannel(ch)
 
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             val doneCh = NotificationChannel(
-                "${CHANNEL_ID}_done",
-                "AKS Export Complete",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
+                DONE_CHANNEL_ID,
+                "AKS Export Complete (Sound Alert)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Plays alert sound when video export reaches 100%"
+                setSound(soundUri, audioAttrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 220, 120, 260)
+            }
             nm.createNotificationChannel(doneCh)
         }
     }
@@ -465,9 +528,12 @@ class ExportForegroundService : Service() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val cancelIntent = PendingIntent.getService(
+        val askCancelIntent = PendingIntent.getActivity(
             this, 1,
-            Intent(this, ExportForegroundService::class.java).apply { action = ACTION_CANCEL },
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_PROMPT_CANCEL, true)
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -478,7 +544,7 @@ class ExportForegroundService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", askCancelIntent)
             .build()
     }
 
@@ -501,10 +567,14 @@ class ExportForegroundService : Service() {
             this, 2, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notif = NotificationCompat.Builder(this, "${CHANNEL_ID}_done")
+        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val notif = NotificationCompat.Builder(this, DONE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_aks)
-            .setContentTitle("Export ပြီးဆုံးပါပြီ ($sizeMb)")
+            .setContentTitle("✅ Export 100% ပြီးဆုံးပါပြီ ($sizeMb)")
             .setContentText("Gallery ထဲသိမ်းပြီး: $savedPath")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSound(soundUri)
+            .setVibrate(longArrayOf(0, 220, 120, 260))
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
@@ -513,7 +583,7 @@ class ExportForegroundService : Service() {
 
     private fun showErrorNotification(msg: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val notif = NotificationCompat.Builder(this, "${CHANNEL_ID}_done")
+        val notif = NotificationCompat.Builder(this, DONE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_aks)
             .setContentTitle("AKS Export မအောင်မြင်ပါ")
             .setContentText(msg)
