@@ -34,11 +34,11 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p release_apk
-          cp app/build/outputs/apk/debug/app-debug.apk release_apk/AKS-Video-Editing-App-v2.6.apk
+          cp app/build/outputs/apk/debug/app-debug.apk release_apk/AKS-Video-Editing-App-v2.7.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AKS-Video-Editing-App-APK
-          path: release_apk/AKS-Video-Editing-App-v2.6.apk
+          path: release_apk/AKS-Video-Editing-App-v2.7.apk
           retention-days: 30

@@ -125,6 +125,11 @@ class ExportForegroundService : Service() {
             val bitrateMbps = cfg.optDouble("bitrateMbps", 8.0)
             val bitrateBps = (bitrateMbps * 1_000_000.0).toInt().coerceAtLeast(300_000)
             val mirror = cfg.optBoolean("mirror", false)
+            val cropL = cfg.optDouble("cropL", 0.0).toFloat().coerceIn(0f, 0.94f)
+            val cropT = cfg.optDouble("cropT", 0.0).toFloat().coerceIn(0f, 0.94f)
+            val cropR = cfg.optDouble("cropR", 1.0).toFloat().coerceIn(cropL + 0.05f, 1f)
+            val cropB = cfg.optDouble("cropB", 1.0).toFloat().coerceIn(cropT + 0.05f, 1f)
+            val hasCrop = (cropL > 0.002f || cropT > 0.002f || cropR < 0.998f || cropB < 0.998f)
             val speed = cfg.optDouble("speed", 1.0).toFloat().coerceIn(0.25f, 4.0f)
             val muteOriginal = cfg.optBoolean("muteOriginal", false)
             val brightness = cfg.optInt("brightness", 100)
@@ -216,6 +221,14 @@ class ExportForegroundService : Service() {
                         .setScale(-1f, 1f)
                         .build()
                 )
+            }
+
+            if (hasCrop) {
+                val ndcLeft = (-1f + 2f * cropL).coerceIn(-1f, 0.92f)
+                val ndcRight = (-1f + 2f * cropR).coerceIn(ndcLeft + 0.06f, 1f)
+                val ndcBottom = (1f - 2f * cropB).coerceIn(-1f, 0.92f)
+                val ndcTop = (1f - 2f * cropT).coerceIn(ndcBottom + 0.06f, 1f)
+                compVideoEffects.add(Crop(ndcLeft, ndcRight, ndcBottom, ndcTop))
             }
 
             if (contrast != 100) {

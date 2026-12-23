@@ -156,11 +156,89 @@
     object-fit: cover; pointer-events: none; display: none;
     transform: scale(1.08);
   }
+  #videoCropWrap {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    overflow: hidden; pointer-events: none; background: #000;
+  }
+  #videoCropWrap.transparent-bg { background: transparent !important; }
+  #videoInner {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
   #previewVideo {
     position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: contain; pointer-events: none; background: #000;
+    object-fit: fill; pointer-events: none; background: transparent;
   }
-  #previewVideo.transparent-bg { background: transparent !important; }
+
+  /* ================= INTERACTIVE FREEFORM VIDEO CROP MODAL ================= */
+  #cropModal {
+    position: fixed; inset: 0; background: #05070D; z-index: 90;
+    display: none; flex-direction: column;
+  }
+  #cropModal.open { display: flex; }
+  .crop-top {
+    height: 52px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(10,14,26,0.96); border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .crop-info-pill {
+    font-size: 11.5px; font-weight: 800; color: var(--cyan);
+    background: rgba(0,212,255,0.12); border: 1px solid rgba(0,212,255,0.34);
+    padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums;
+  }
+  .crop-stage {
+    flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    background: #000; touch-action: none; padding: 20px;
+  }
+  #cropFrameWrap {
+    position: relative; touch-action: none; user-select: none;
+  }
+  #cropPreviewCanvas {
+    display: block; width: 100%; height: 100%; background: #000; pointer-events: none;
+  }
+  .crop-mask {
+    position: absolute; background: rgba(0, 0, 0, 0.68); pointer-events: none; z-index: 2;
+  }
+  #cropBox {
+    position: absolute; z-index: 4; border: 1.5px solid rgba(255,255,255,0.95);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.45); touch-action: none; cursor: move;
+  }
+  /* 3x3 Rule-of-Thirds Grid Lines (matching screenshot!) */
+  .crop-grid-v1, .crop-grid-v2, .crop-grid-h1, .crop-grid-h2 {
+    position: absolute; background: rgba(255,255,255,0.42); pointer-events: none;
+  }
+  .crop-grid-v1 { top: 0; bottom: 0; left: 33.333%; width: 1px; }
+  .crop-grid-v2 { top: 0; bottom: 0; left: 66.666%; width: 1px; }
+  .crop-grid-h1 { left: 0; right: 0; top: 33.333%; height: 1px; }
+  .crop-grid-h2 { left: 0; right: 0; top: 66.666%; height: 1px; }
+  /* Crisp White L-Shaped Corner Brackets + Large Touch Hit Targets */
+  .crop-ch {
+    position: absolute; width: 22px; height: 22px; z-index: 6; touch-action: none;
+  }
+  .crop-ch::after {
+    content: ""; position: absolute; inset: -14px;
+  }
+  .crop-ch.tl { top: -3px; left: -3px; border-top: 4px solid #fff; border-left: 4px solid #fff; }
+  .crop-ch.tr { top: -3px; right: -3px; border-top: 4px solid #fff; border-right: 4px solid #fff; }
+  .crop-ch.bl { bottom: -3px; left: -3px; border-bottom: 4px solid #fff; border-left: 4px solid #fff; }
+  .crop-ch.br { bottom: -3px; right: -3px; border-bottom: 4px solid #fff; border-right: 4px solid #fff; }
+  /* Edge Drag Bars (Top / Bottom / Left / Right) */
+  .crop-eh {
+    position: absolute; background: #fff; border-radius: 3px; z-index: 5; touch-action: none;
+    box-shadow: 0 0 4px rgba(0,0,0,0.7);
+  }
+  .crop-eh::after { content: ""; position: absolute; inset: -14px; }
+  .crop-eh.top { top: -3px; left: 50%; transform: translateX(-50%); width: 34px; height: 4.5px; }
+  .crop-eh.bottom { bottom: -3px; left: 50%; transform: translateX(-50%); width: 34px; height: 4.5px; }
+  .crop-eh.left { left: -3px; top: 50%; transform: translateY(-50%); width: 4.5px; height: 34px; }
+  .crop-eh.right { right: -3px; top: 50%; transform: translateY(-50%); width: 4.5px; height: 34px; }
+  .crop-bottom {
+    padding: 10px 12px 16px; background: rgba(10,14,26,0.96); border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 10px; flex-shrink: 0;
+  }
+  .crop-presets {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  }
+  .crop-presets .pill { flex-shrink: 0; padding: 6px 11px; font-size: 11.5px; }
   #overlayCanvas {
     position: absolute; inset: 0; width: 100%; height: 100%;
     pointer-events: none;
@@ -514,7 +592,7 @@
   <div class="home-header">
     <div>
       <div class="home-title"><span>AKS</span> Video Editor</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">v2.6 • VN Trim/Layers • Manual SRT • Safe Cancel</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">v2.7 • Freeform Crop • Edge-to-Edge Subtitles</div>
     </div>
     <div class="home-badge">⚡ GPU Studio</div>
   </div>
@@ -544,7 +622,11 @@
     <div class="stage-box" id="stageBox">
       <div class="stage-clip">
         <canvas id="bgBlurCanvas"></canvas>
-        <video id="previewVideo" playsinline webkit-playsinline preload="metadata"></video>
+        <div id="videoCropWrap">
+          <div id="videoInner">
+            <video id="previewVideo" playsinline webkit-playsinline preload="metadata"></video>
+          </div>
+        </div>
         <canvas id="overlayCanvas"></canvas>
       </div>
       <div class="snap-line-x" id="snapX"></div>
@@ -638,6 +720,7 @@
     <button class="tool-item" onclick="splitSelectedAtPlayhead()"><span class="tool-ico">✂</span><span>Split</span></button>
     <button class="tool-item" onclick="deleteSelected()"><span class="tool-ico">🗑</span><span>Delete</span></button>
     <button class="tool-item" id="mirrorToolBtn" onclick="toggleMirror()"><span class="tool-ico">⇄</span><span>Mirror</span></button>
+    <button class="tool-item" id="cropToolBtn" onclick="openCropModal()"><span class="tool-ico">⬚</span><span>Crop</span></button>
     <button class="tool-item" onclick="openSheet('ratioSheet')"><span class="tool-ico">▭</span><span>Ratio</span></button>
     <button class="tool-item" onclick="openSheet('visualSheet')"><span class="tool-ico">🖼</span><span>Logo/Blur</span></button>
     <button class="tool-item" onclick="openSheet('speedSheet')"><span class="tool-ico">⚡</span><span>Speed</span></button>
@@ -668,6 +751,7 @@
       <button class="pill" style="flex:1;border-color:rgba(0,229,212,0.5);color:#5CF7E8" onclick="addCustomText()">➕ Text အသစ်</button>
       <button class="pill" style="border-color:var(--purple);color:#C9B6FF" onclick="openFxSheet()">✨ FX</button>
       <button class="pill" style="border-color:var(--cyan);color:var(--cyan)" onclick="centerSelectedX()">⌖ Center</button>
+      <button class="pill" style="border-color:var(--yellow);color:var(--yellow)" onclick="snapSelectedBottom()">⬇ အောက်ဆုံး</button>
     </div>
     <div class="row">
       <button class="pill" style="flex:1" onclick="document.getElementById('srtFileIn').click()">📄 Import .SRT</button>
@@ -718,6 +802,10 @@
       <div class="field">
         <label><span>Box Width (အကျယ်)</span><b id="valW">88%</b></label>
         <input type="range" id="rngW" min="20" max="98" step="1" onchange="pushHistory()" oninput="updateSelectedTextProp('w', +this.value)" />
+      </div>
+      <div class="field" style="grid-column:span 2">
+        <label><span>Vertical Position Y (အပေါ် 0% ↔ အောက်ဆုံး 108%)</span><b id="valY">92%</b></label>
+        <input type="range" id="rngY" min="0" max="108" step="0.5" onchange="pushHistory()" oninput="updateSelectedTextProp('y', +this.value)" />
       </div>
     </div>
 
@@ -782,8 +870,16 @@
         <input type="range" id="rngVisOp" min="15" max="100" value="92" onchange="pushHistory()" oninput="updateSelectedVisualProp('opacity', this.value/100)" />
       </div>
       <div class="field">
-        <label><span>Width</span><b id="valVisW">30%</b></label>
+        <label><span>Width (အကျယ်)</span><b id="valVisW">30%</b></label>
         <input type="range" id="rngVisW" min="6" max="100" value="30" onchange="pushHistory()" oninput="updateSelectedVisualProp('w', +this.value)" />
+      </div>
+      <div class="field">
+        <label><span>Height (အမြင့်)</span><b id="valVisH">12%</b></label>
+        <input type="range" id="rngVisH" min="3" max="100" value="12" onchange="pushHistory()" oninput="updateSelectedVisualProp('h', +this.value)" />
+      </div>
+      <div class="field">
+        <label><span>Y Position (အောက်ဆုံး 105%)</span><b id="valVisY">89%</b></label>
+        <input type="range" id="rngVisY" min="0" max="105" step="0.5" value="89" onchange="pushHistory()" oninput="updateSelectedVisualProp('y', +this.value)" />
       </div>
     </div>
   </div>
@@ -992,6 +1088,53 @@
   </div>
 </div>
 
+<!-- ================= INTERACTIVE FREEFORM VIDEO CROP MODAL ================= -->
+<div id="cropModal">
+  <div class="crop-top">
+    <button class="top-btn" onclick="closeCropModal()">✕ Cancel</button>
+    <div class="crop-info-pill" id="cropInfoPill">Free • 100% × 100%</div>
+    <button class="export-btn" onclick="applyCropModal()">✓ Apply</button>
+  </div>
+  <div class="crop-stage" id="cropStage">
+    <div id="cropFrameWrap">
+      <canvas id="cropPreviewCanvas"></canvas>
+      <div class="crop-mask" id="cmTop"></div>
+      <div class="crop-mask" id="cmBottom"></div>
+      <div class="crop-mask" id="cmLeft"></div>
+      <div class="crop-mask" id="cmRight"></div>
+      <div id="cropBox" data-cmode="move">
+        <div class="crop-grid-v1"></div>
+        <div class="crop-grid-v2"></div>
+        <div class="crop-grid-h1"></div>
+        <div class="crop-grid-h2"></div>
+        <div class="crop-ch tl" data-cmode="tl"></div>
+        <div class="crop-ch tr" data-cmode="tr"></div>
+        <div class="crop-ch bl" data-cmode="bl"></div>
+        <div class="crop-ch br" data-cmode="br"></div>
+        <div class="crop-eh top" data-cmode="top"></div>
+        <div class="crop-eh bottom" data-cmode="bottom"></div>
+        <div class="crop-eh left" data-cmode="left"></div>
+        <div class="crop-eh right" data-cmode="right"></div>
+      </div>
+    </div>
+  </div>
+  <div class="crop-bottom">
+    <div class="crop-presets" id="cropPresets">
+      <button class="pill active" data-car="free" onclick="setCropAspectPreset('free', this)">Free (စိတ်ကြိုက်)</button>
+      <button class="pill" data-car="orig" onclick="setCropAspectPreset('orig', this)">Original</button>
+      <button class="pill" data-car="9:16" onclick="setCropAspectPreset('9:16', this)">9:16</button>
+      <button class="pill" data-car="16:9" onclick="setCropAspectPreset('16:9', this)">16:9</button>
+      <button class="pill" data-car="1:1" onclick="setCropAspectPreset('1:1', this)">1:1</button>
+      <button class="pill" data-car="4:5" onclick="setCropAspectPreset('4:5', this)">4:5</button>
+      <button class="pill" data-car="3:4" onclick="setCropAspectPreset('3:4', this)">3:4</button>
+    </div>
+    <div class="row">
+      <button class="pill" style="flex:1;color:var(--yellow);border-color:rgba(255,214,10,0.45)" onclick="resetCropDraft()">↺ Reset (မူရင်းအတိုင်း)</button>
+      <button class="pill" style="flex:1;color:var(--cyan);border-color:rgba(0,212,255,0.45)" onclick="applyCropModal()">✓ ဖြတ်မည် (Apply)</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const isNative = () => typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.isNativeApp();
 
@@ -1048,6 +1191,7 @@ const state = {
   bgBlurOn: false,
   bgBlurPx: 18,
   thumbDataUrl: '',
+  crop: { l: 0, t: 0, r: 1, b: 1 },
   mirror: false,
   speed: 1.0,
   muteOriginal: false,
@@ -1300,6 +1444,7 @@ function captureSnapshot() {
     ratio: state.ratio,
     bgBlurOn: state.bgBlurOn,
     bgBlurPx: state.bgBlurPx,
+    crop: { ...(state.crop || { l: 0, t: 0, r: 1, b: 1 }) },
     mirror: state.mirror,
     speed: state.speed,
     filters: { ...state.filters },
@@ -1329,6 +1474,7 @@ function restoreSnapshot(snapStr) {
   state.ratio = snap.ratio || 'Original';
   state.bgBlurOn = !!snap.bgBlurOn;
   state.bgBlurPx = snap.bgBlurPx || 18;
+  state.crop = snap.crop ? { ...snap.crop } : { l: 0, t: 0, r: 1, b: 1 };
   state.mirror = !!snap.mirror;
   syncBgBlurUI();
   state.speed = snap.speed || 1.0;
@@ -1424,7 +1570,7 @@ function resetEditorState() {
   state.videoName = ''; state.videoUri = ''; state.streamUrl = ''; state.thumbDataUrl = '';
   state.bgmUri = ''; state.bgmName = '';
   state.rawDuration = 0; state.tlTime = 0; state.activeClipIdx = 0;
-  state.ratio = 'Original'; state.bgBlurOn = false; state.bgBlurPx = 18; state.mirror = false;
+  state.ratio = 'Original'; state.bgBlurOn = false; state.bgBlurPx = 18; state.crop = { l: 0, t: 0, r: 1, b: 1 }; state.mirror = false;
   state.speed = 1.0; state.muteOriginal = false;
   state.filters = { brightness: 100, contrast: 100, saturate: 100 };
   state.clips = []; state.texts = []; state.srtSorted = []; state.visuals = []; state.selected = null;
@@ -1451,6 +1597,7 @@ function openProject(id) {
     ratio: p.ratio || 'Original',
     bgBlurOn: !!p.bgBlurOn,
     bgBlurPx: p.bgBlurPx || 18,
+    crop: p.crop ? { ...p.crop } : { l: 0, t: 0, r: 1, b: 1 },
     mirror: !!p.mirror,
     speed: p.speed || 1.0,
     muteOriginal: !!p.muteOriginal,
@@ -1517,6 +1664,7 @@ function saveAndExitHome() {
       ratio: state.ratio,
       bgBlurOn: state.bgBlurOn,
       bgBlurPx: state.bgBlurPx,
+      crop: { ...(state.crop || { l: 0, t: 0, r: 1, b: 1 }) },
       mirror: state.mirror,
       speed: state.speed,
       muteOriginal: state.muteOriginal,
@@ -1557,6 +1705,7 @@ window.onNativeVideoPicked = function(jsonStr) {
   if (info.thumbDataUrl) state.thumbDataUrl = info.thumbDataUrl;
   if (!keepExistingEdits) {
     state.clips = [];
+    state.crop = { l: 0, t: 0, r: 1, b: 1 };
     state.tlTime = 0;
   }
   if (openEditorOnPick) showScreen('editorScreen');
@@ -1642,11 +1791,54 @@ videoEl.addEventListener('error', () => {
   toast('ဗီဒီယိုဖိုင် ဖတ်၍မရပါ — ဖိုင်ဖျက်မိ/ရွှေ့မိထားနိုင်၍ ပြန်ရွေးပေးပါ');
 });
 
-/* ================= STAGE & FULLSCREEN MODE ================= */
+/* ================= STAGE, CROP LAYOUT & FULLSCREEN MODE ================= */
+function isCropActive(c = state.crop) {
+  if (!c) return false;
+  return c.l > 0.002 || c.t > 0.002 || c.r < 0.998 || c.b < 0.998;
+}
+
+function getCroppedSourceDims(c = state.crop) {
+  const cr = c || { l: 0, t: 0, r: 1, b: 1 };
+  const cw = Math.max(0.05, cr.r - cr.l);
+  const ch = Math.max(0.05, cr.b - cr.t);
+  const w = Math.max(16, (state.srcW || 1280) * cw);
+  const h = Math.max(16, (state.srcH || 720) * ch);
+  return { w, h, ar: w / h, l: cr.l, t: cr.t, r: cr.r, b: cr.b, cw, ch };
+}
+
 function getTargetAspect() {
-  if (state.ratio === 'Original') return (state.srcW || 16) / (state.srcH || 9);
+  if (state.ratio === 'Original') return getCroppedSourceDims().ar;
   const [a, b] = state.ratio.split(':').map(Number);
   return a / b;
+}
+
+function layoutCroppedVideo() {
+  const W = stageBox.clientWidth || 1;
+  const H = stageBox.clientHeight || 1;
+  const cd = getCroppedSourceDims();
+  let fitW = W, fitH = W / cd.ar;
+  if (fitH > H) { fitH = H; fitW = H * cd.ar; }
+  const fitX = (W - fitW) / 2;
+  const fitY = (H - fitH) / 2;
+
+  const wrap = document.getElementById('videoCropWrap');
+  const inner = document.getElementById('videoInner');
+  if (!wrap || !inner) return;
+  wrap.style.left = fitX.toFixed(2) + 'px';
+  wrap.style.top = fitY.toFixed(2) + 'px';
+  wrap.style.width = fitW.toFixed(2) + 'px';
+  wrap.style.height = fitH.toFixed(2) + 'px';
+  wrap.classList.toggle('transparent-bg', !!state.bgBlurOn);
+
+  const fullW = fitW / cd.cw;
+  const fullH = fitH / cd.ch;
+  inner.style.width = fullW.toFixed(2) + 'px';
+  inner.style.height = fullH.toFixed(2) + 'px';
+  inner.style.left = (-cd.l * fullW).toFixed(2) + 'px';
+  inner.style.top = (-cd.t * fullH).toFixed(2) + 'px';
+
+  const cropBtn = document.getElementById('cropToolBtn');
+  if (cropBtn) cropBtn.classList.toggle('active', isCropActive());
 }
 
 function resizeStage() {
@@ -1657,10 +1849,12 @@ function resizeStage() {
   if (h > wrapH) { h = wrapH; w = h * ar; }
   stageBox.style.width = Math.round(w) + 'px';
   stageBox.style.height = Math.round(h) + 'px';
+  layoutCroppedVideo();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   overlayCanvas.width = Math.round(w * dpr);
   overlayCanvas.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawBgBlurFrame();
   drawPreviewOverlays();
   updateSelBoxDOM();
 }
@@ -1731,7 +1925,8 @@ function syncBgBlurUI() {
   ['rngBgBlurVis', 'rngBgBlurRatio'].forEach(id => { const el = document.getElementById(id); if (el) el.value = px; });
   ['valBgBlurVis', 'valBgBlurRatio'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = px + 'px'; });
   bgBlurCanvas.style.display = on ? 'block' : 'none';
-  videoEl.classList.toggle('transparent-bg', on);
+  const wrap = document.getElementById('videoCropWrap');
+  if (wrap) wrap.classList.toggle('transparent-bg', on);
   bgBlurCanvas.style.filter = `blur(${px}px) brightness(0.76)`;
   bgBlurCanvas.style.transform = state.mirror ? 'scaleX(-1) scale(1.12)' : 'scale(1.12)';
 }
@@ -1761,10 +1956,16 @@ function drawBgBlurFrame() {
     bgBlurCanvas.height = targetH;
   }
   const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
-  const scale = Math.max(targetW / vw, targetH / vh);
-  const dw = vw * scale, dh = vh * scale;
+  const c = state.crop || { l: 0, t: 0, r: 1, b: 1 };
+  const srcL = state.mirror ? (1 - c.r) : c.l;
+  const sw = Math.max(0.05, c.r - c.l) * vw;
+  const sh = Math.max(0.05, c.b - c.t) * vh;
+  const sx = srcL * vw;
+  const sy = c.t * vh;
+  const scale = Math.max(targetW / sw, targetH / sh);
+  const dw = sw * scale, dh = sh * scale;
   bgCtx.clearRect(0, 0, targetW, targetH);
-  bgCtx.drawImage(videoEl, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
+  bgCtx.drawImage(videoEl, sx, sy, sw, sh, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
 }
 
 function applyVideoCssTransform() {
@@ -1772,6 +1973,7 @@ function applyVideoCssTransform() {
   videoEl.style.transform = flip;
   videoEl.style.filter = `brightness(${state.filters.brightness}%) contrast(${state.filters.contrast}%) saturate(${state.filters.saturate}%)`;
   document.getElementById('mirrorToolBtn').classList.toggle('active', state.mirror);
+  layoutCroppedVideo();
   syncBgBlurUI();
 }
 
@@ -2233,13 +2435,17 @@ stageBox.addEventListener('pointermove', e => {
   const o = dragState.obj;
 
   if (dragState.mode === 'move') {
-    let nx = Math.max(4, Math.min(96, dragState.initX + dxPct));
-    let ny = Math.max(6, Math.min(98, dragState.initY + dyPct));
+    let nx = Math.max(0, Math.min(100, dragState.initX + dxPct));
+    let ny = Math.max(0, Math.min(108, dragState.initY + dyPct));
     const snapX = Math.abs(nx - 50) < 2.2;
     const snapY = Math.abs(ny - 50) < 2.2;
     if (snapX) nx = 50;
     if (snapY) ny = 50;
     o.x = nx; o.y = ny;
+    const ry = document.getElementById('rngY');
+    if (ry && o.text !== undefined) { ry.value = ny; document.getElementById('valY').textContent = ny.toFixed(1) + '%'; }
+    const rvy = document.getElementById('rngVisY');
+    if (rvy && o.kind !== undefined) { rvy.value = ny; document.getElementById('valVisY').textContent = ny.toFixed(1) + '%'; }
     document.getElementById('snapX').style.display = snapX ? 'block' : 'none';
     document.getElementById('snapY').style.display = snapY ? 'block' : 'none';
     document.getElementById('snapPill').style.display = (snapX || snapY) ? 'block' : 'none';
@@ -2757,6 +2963,7 @@ function renderCtxBar() {
     bar.className = 'yellow';
     bar.innerHTML = `
       <button class="ctx-btn" onclick="splitSelectedAtPlayhead()">✂<span>Split</span></button>
+      <button class="ctx-btn" onclick="openCropModal()">⬚<span>Crop</span></button>
       <button class="ctx-btn" onclick="toggleMirror()">⇄<span>Mirror</span></button>
       <button class="ctx-btn" onclick="openSheet('speedSheet')">⚡<span>Speed</span></button>
       <button class="ctx-btn" onclick="deleteSelected()">🗑<span>Delete</span></button>
@@ -3082,6 +3289,9 @@ function syncTextStudioUI(o) {
   document.getElementById('rngLh').value = o.lh; document.getElementById('valLh').textContent = Number(o.lh).toFixed(2);
   document.getElementById('rngLs').value = o.ls; document.getElementById('valLs').textContent = o.ls + 'px';
   document.getElementById('rngW').value = o.w; document.getElementById('valW').textContent = Math.round(o.w) + '%';
+  const yVal = o.y !== undefined ? Number(o.y) : 92;
+  const ryEl = document.getElementById('rngY');
+  if (ryEl) { ryEl.value = yVal; document.getElementById('valY').textContent = yVal.toFixed(1) + '%'; }
   document.getElementById('fontSys').classList.toggle('active', o.font === 'system');
   document.getElementById('fontSerif').classList.toggle('active', o.font === 'serif');
   document.getElementById('fontCustom').classList.toggle('active', o.font === 'custom');
@@ -3111,6 +3321,17 @@ function centerSelectedX() {
   drawPreviewOverlays();
   updateSelBoxDOM();
   toast('အလယ်တည့်တည့် (50%) ချိန်ပြီးပါပြီ');
+}
+
+function snapSelectedBottom() {
+  const o = getSelectedObj();
+  if (!o) return;
+  pushHistory();
+  o.y = o.fixedBottom ? 102.5 : 97.5;
+  if (o.text !== undefined) syncTextStudioUI(o);
+  drawPreviewOverlays();
+  updateSelBoxDOM();
+  toast('⬇ ဗီဒီယို အောက်ဆုံးအစွန်းထိ ချပြီးပါပြီ');
 }
 
 function applyStyleToAllSrt() {
@@ -3401,12 +3622,24 @@ document.getElementById('logoFileIn').addEventListener('change', e => {
   e.target.value = '';
 });
 
+function syncVisualSheetUI(o) {
+  if (!o || o.kind === undefined) return;
+  const op = Math.round((o.opacity ?? 0.92) * 100);
+  document.getElementById('rngVisOp').value = op;
+  document.getElementById('valVisOp').textContent = op + '%';
+  document.getElementById('rngVisW').value = Math.round(o.w || 30);
+  document.getElementById('valVisW').textContent = Math.round(o.w || 30) + '%';
+  document.getElementById('rngVisH').value = Math.round(o.h || 12);
+  document.getElementById('valVisH').textContent = Math.round(o.h || 12) + '%';
+  document.getElementById('rngVisY').value = o.y !== undefined ? Number(o.y) : 89;
+  document.getElementById('valVisY').textContent = (o.y !== undefined ? Number(o.y) : 89).toFixed(1) + '%';
+}
+
 function updateSelectedVisualProp(key, val) {
   const o = getSelectedObj();
   if (!o || o.kind === undefined) return;
   o[key] = val;
-  document.getElementById('valVisOp').textContent = Math.round((o.opacity||0.9)*100) + '%';
-  document.getElementById('valVisW').textContent = Math.round(o.w) + '%';
+  syncVisualSheetUI(o);
   drawPreviewOverlays();
   updateSelBoxDOM();
 }
@@ -3414,6 +3647,10 @@ function updateSelectedVisualProp(key, val) {
 /* ================= SHEETS ================= */
 function openSheet(id) {
   closeSheets(true);
+  if (id === 'visualSheet') {
+    const o = getSelectedObj();
+    if (o && o.kind !== undefined) syncVisualSheetUI(o);
+  }
   const el = document.getElementById(id);
   el.classList.add('open');
   document.body.classList.add('sheet-open');
@@ -3480,13 +3717,14 @@ function setExpRange(mode) {
 
 function getExportDimensions() {
   const ar = getTargetAspect();
+  const cd = getCroppedSourceDims();
   let w, h;
   if (state.expRes === 'Original') {
     if (state.ratio === 'Original') {
-      w = state.srcW || 1280;
-      h = state.srcH || 720;
+      w = cd.w;
+      h = cd.h;
     } else {
-      const shortSide = Math.max(480, Math.min(state.srcW || 1280, state.srcH || 720));
+      const shortSide = Math.max(480, Math.min(cd.w, cd.h));
       if (ar < 1) { w = shortSide; h = Math.round(w / ar); }
       else { h = shortSide; w = Math.round(h * ar); }
     }
@@ -3568,6 +3806,10 @@ function startHardwareExport() {
     bgmUri: state.bgmUri || '',
     outW, outH, fps, bitrateMbps,
     mirror: state.mirror,
+    cropL: state.crop?.l || 0,
+    cropT: state.crop?.t || 0,
+    cropR: state.crop?.r ?? 1,
+    cropB: state.crop?.b ?? 1,
     bgBlurOn: !!state.bgBlurOn,
     bgBlurPx: state.bgBlurPx || 18,
     speed: state.speed,
@@ -3673,7 +3915,229 @@ function closeExportModal() {
   document.getElementById('exportModal').classList.remove('open');
 }
 
+
+/* ================= INTERACTIVE FREEFORM VIDEO CROP MODAL (v2.7) ================= */
+let cropDraft = { l: 0, t: 0, r: 1, b: 1 };
+let cropLockedAr = null; // null = free, number = width/height in pixels
+let cropFrameW = 300;
+let cropFrameH = 300;
+let cropDrag = null;
+
+function openCropModal() {
+  if (!state.videoUri || videoEl.readyState < 1) {
+    return toast('ဗီဒီယို အရင်ထည့်ပေးပါ');
+  }
+  pausePlayback();
+  closeSheets();
+  cropDraft = { ...(state.crop || { l: 0, t: 0, r: 1, b: 1 }) };
+  cropLockedAr = null;
+  document.querySelectorAll('#cropPresets .pill').forEach(b => b.classList.toggle('active', b.dataset.car === 'free'));
+  document.getElementById('cropModal').classList.add('open');
+  requestAnimationFrame(renderCropStageFrame);
+}
+
+function closeCropModal() {
+  cropDrag = null;
+  document.getElementById('cropModal').classList.remove('open');
+}
+
+function resetCropDraft() {
+  cropDraft = { l: 0, t: 0, r: 1, b: 1 };
+  cropLockedAr = null;
+  document.querySelectorAll('#cropPresets .pill').forEach(b => b.classList.toggle('active', b.dataset.car === 'free'));
+  updateCropBoxOverlay();
+}
+
+function setCropAspectPreset(preset, btn) {
+  document.querySelectorAll('#cropPresets .pill').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const srcW = state.srcW || 1280;
+  const srcH = state.srcH || 720;
+  const srcAr = srcW / srcH;
+
+  if (preset === 'free') {
+    cropLockedAr = null;
+    updateCropBoxOverlay();
+    return;
+  }
+  let targetAr = srcAr;
+  if (preset !== 'orig') {
+    const [a, b] = preset.split(':').map(Number);
+    targetAr = a / b;
+  }
+  cropLockedAr = targetAr;
+
+  // Fit centered crop rect with targetAr inside full frame [0..1, 0..1]
+  let cw = 1, ch = 1;
+  if (targetAr > srcAr) {
+    cw = 1;
+    ch = srcAr / targetAr;
+  } else {
+    ch = 1;
+    cw = targetAr / srcAr;
+  }
+  cropDraft = {
+    l: (1 - cw) / 2,
+    r: 1 - (1 - cw) / 2,
+    t: (1 - ch) / 2,
+    b: 1 - (1 - ch) / 2
+  };
+  updateCropBoxOverlay();
+}
+
+function renderCropStageFrame() {
+  const stage = document.getElementById('cropStage');
+  const wrap = document.getElementById('cropFrameWrap');
+  const cvs = document.getElementById('cropPreviewCanvas');
+  if (!stage || !wrap || !cvs) return;
+
+  const vw = videoEl.videoWidth || state.srcW || 1280;
+  const vh = videoEl.videoHeight || state.srcH || 720;
+  const availW = Math.max(120, stage.clientWidth - 40);
+  const availH = Math.max(120, stage.clientHeight - 40);
+  const srcAr = vw / vh;
+  let w = availW, h = w / srcAr;
+  if (h > availH) { h = availH; w = h * srcAr; }
+  cropFrameW = Math.round(w);
+  cropFrameH = Math.round(h);
+  wrap.style.width = cropFrameW + 'px';
+  wrap.style.height = cropFrameH + 'px';
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cvs.width = Math.round(cropFrameW * dpr);
+  cvs.height = Math.round(cropFrameH * dpr);
+  const c2 = cvs.getContext('2d');
+  c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c2.clearRect(0, 0, cropFrameW, cropFrameH);
+  c2.save();
+  c2.filter = `brightness(${state.filters.brightness}%) contrast(${state.filters.contrast}%) saturate(${state.filters.saturate}%)`;
+  if (state.mirror) {
+    c2.translate(cropFrameW, 0);
+    c2.scale(-1, 1);
+  }
+  if (videoEl.readyState >= 2) {
+    c2.drawImage(videoEl, 0, 0, cropFrameW, cropFrameH);
+  }
+  c2.restore();
+  updateCropBoxOverlay();
+}
+
+function updateCropBoxOverlay() {
+  const W = cropFrameW || 1;
+  const H = cropFrameH || 1;
+  const lPx = cropDraft.l * W;
+  const rPx = cropDraft.r * W;
+  const tPx = cropDraft.t * H;
+  const bPx = cropDraft.b * H;
+  const bw = Math.max(10, rPx - lPx);
+  const bh = Math.max(10, bPx - tPx);
+
+  const box = document.getElementById('cropBox');
+  box.style.left = lPx.toFixed(1) + 'px';
+  box.style.top = tPx.toFixed(1) + 'px';
+  box.style.width = bw.toFixed(1) + 'px';
+  box.style.height = bh.toFixed(1) + 'px';
+
+  const cmTop = document.getElementById('cmTop');
+  const cmBottom = document.getElementById('cmBottom');
+  const cmLeft = document.getElementById('cmLeft');
+  const cmRight = document.getElementById('cmRight');
+  cmTop.style.cssText = `left:0;top:0;width:${W}px;height:${Math.max(0, tPx).toFixed(1)}px`;
+  cmBottom.style.cssText = `left:0;top:${bPx.toFixed(1)}px;width:${W}px;height:${Math.max(0, H - bPx).toFixed(1)}px`;
+  cmLeft.style.cssText = `left:0;top:${tPx.toFixed(1)}px;width:${Math.max(0, lPx).toFixed(1)}px;height:${bh.toFixed(1)}px`;
+  cmRight.style.cssText = `left:${rPx.toFixed(1)}px;top:${tPx.toFixed(1)}px;width:${Math.max(0, W - rPx).toFixed(1)}px;height:${bh.toFixed(1)}px`;
+
+  const outPxW = Math.round((state.srcW || 1280) * (cropDraft.r - cropDraft.l));
+  const outPxH = Math.round((state.srcH || 720) * (cropDraft.b - cropDraft.t));
+  const pill = document.getElementById('cropInfoPill');
+  if (pill) pill.textContent = `${outPxW} × ${outPxH} (${Math.round((cropDraft.r - cropDraft.l)*100)}%×${Math.round((cropDraft.b - cropDraft.t)*100)}%)`;
+}
+
+const cropFrameWrapEl = document.getElementById('cropFrameWrap');
+cropFrameWrapEl.addEventListener('pointerdown', e => {
+  const target = e.target.closest ? e.target.closest('[data-cmode]') : null;
+  if (!target) return;
+  e.preventDefault();
+  e.stopPropagation();
+  cropDrag = {
+    mode: target.dataset.cmode,
+    startX: e.clientX,
+    startY: e.clientY,
+    init: { ...cropDraft }
+  };
+  cropFrameWrapEl.setPointerCapture(e.pointerId);
+});
+
+cropFrameWrapEl.addEventListener('pointermove', e => {
+  if (!cropDrag) return;
+  const W = Math.max(1, cropFrameW);
+  const H = Math.max(1, cropFrameH);
+  const dx = (e.clientX - cropDrag.startX) / W;
+  const dy = (e.clientY - cropDrag.startY) / H;
+  const minFrac = 0.10;
+  const i = cropDrag.init;
+  let l = i.l, t = i.t, r = i.r, b = i.b;
+  const m = cropDrag.mode;
+
+  if (m === 'move') {
+    const cw = i.r - i.l, ch = i.b - i.t;
+    l = Math.max(0, Math.min(1 - cw, i.l + dx));
+    t = Math.max(0, Math.min(1 - ch, i.t + dy));
+    r = l + cw;
+    b = t + ch;
+  } else {
+    if (m.includes('l') || m === 'left') l = Math.max(0, Math.min(i.r - minFrac, i.l + dx));
+    if (m.includes('r') || m === 'right') r = Math.min(1, Math.max(i.l + minFrac, i.r + dx));
+    if (m.includes('t') || m === 'top') t = Math.max(0, Math.min(i.b - minFrac, i.t + dy));
+    if (m.includes('b') || m === 'bottom') b = Math.min(1, Math.max(i.t + minFrac, i.b + dy));
+
+    // Enforce locked aspect ratio if preset is active (and not dragging single edge)
+    if (cropLockedAr && (m === 'tl' || m === 'tr' || m === 'bl' || m === 'br')) {
+      const srcAr = (state.srcW || 1280) / (state.srcH || 720);
+      const normAr = cropLockedAr / srcAr; // desired (cw / ch) in normalized [0..1] space
+      let cw = r - l;
+      let ch = cw / normAr;
+      if (m === 'tl' || m === 'tr') {
+        t = i.b - ch;
+        if (t < 0) { t = 0; ch = i.b; cw = ch * normAr; if (m === 'tl') l = i.r - cw; else r = i.l + cw; }
+      } else {
+        b = i.t + ch;
+        if (b > 1) { b = 1; ch = 1 - i.t; cw = ch * normAr; if (m === 'bl') l = i.r - cw; else r = i.l + cw; }
+      }
+      l = Math.max(0, Math.min(1 - minFrac, l));
+      r = Math.max(l + minFrac, Math.min(1, r));
+      t = Math.max(0, Math.min(1 - minFrac, t));
+      b = Math.max(t + minFrac, Math.min(1, b));
+    }
+  }
+  cropDraft = { l, t, r, b };
+  updateCropBoxOverlay();
+});
+
+function endCropDrag() { cropDrag = null; }
+cropFrameWrapEl.addEventListener('pointerup', endCropDrag);
+cropFrameWrapEl.addEventListener('pointercancel', endCropDrag);
+
+function applyCropModal() {
+  pushHistory();
+  state.crop = { ...cropDraft };
+  closeCropModal();
+  resizeStage();
+  renderCtxBar();
+  toast(isCropActive() ? '⬚ Video Crop ဖြတ်ပြီးပါပြီ ✓' : '↺ Crop Reset ပြီးပါပြီ');
+}
+
+window.addEventListener('resize', () => {
+  if (document.getElementById('cropModal')?.classList.contains('open')) {
+    renderCropStageFrame();
+  }
+});
+
 window.onAndroidBack = function() {
+  if (document.getElementById('cropModal').classList.contains('open')) {
+    closeCropModal();
+    return;
+  }
   if (document.getElementById('cancelConfirmModal').classList.contains('open')) {
     closeCancelConfirm();
     return;
